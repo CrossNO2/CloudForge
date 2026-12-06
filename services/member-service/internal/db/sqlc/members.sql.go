@@ -137,6 +137,45 @@ func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) (Mem
 	return i, err
 }
 
+const getMemberByCode = `-- name: GetMemberByCode :one
+SELECT id, club_id, account_id, member_code, full_name, date_of_birth, email, phone, gender, hometown, university_cohort_id, club_cohort_id, current_department_id, status, joined_at, missing_from_source, created_at, updated_at
+FROM members
+WHERE club_id = $1
+  AND member_code = TRIM($2::text)
+LIMIT 1
+`
+
+type GetMemberByCodeParams struct {
+	ClubID     uuid.UUID `json:"club_id"`
+	MemberCode string    `json:"member_code"`
+}
+
+func (q *Queries) GetMemberByCode(ctx context.Context, arg GetMemberByCodeParams) (Member, error) {
+	row := q.db.QueryRow(ctx, getMemberByCode, arg.ClubID, arg.MemberCode)
+	var i Member
+	err := row.Scan(
+		&i.ID,
+		&i.ClubID,
+		&i.AccountID,
+		&i.MemberCode,
+		&i.FullName,
+		&i.DateOfBirth,
+		&i.Email,
+		&i.Phone,
+		&i.Gender,
+		&i.Hometown,
+		&i.UniversityCohortID,
+		&i.ClubCohortID,
+		&i.CurrentDepartmentID,
+		&i.Status,
+		&i.JoinedAt,
+		&i.MissingFromSource,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getMemberByID = `-- name: GetMemberByID :one
 SELECT id, club_id, account_id, member_code, full_name, date_of_birth, email, phone, gender, hometown, university_cohort_id, club_cohort_id, current_department_id, status, joined_at, missing_from_source, created_at, updated_at
 FROM members
@@ -346,6 +385,28 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Mem
 		return nil, err
 	}
 	return items, nil
+}
+
+const setMemberMissingFromSource = `-- name: SetMemberMissingFromSource :execrows
+UPDATE members
+SET missing_from_source = $3,
+    updated_at = NOW()
+WHERE club_id = $1
+  AND id = $2
+`
+
+type SetMemberMissingFromSourceParams struct {
+	ClubID            uuid.UUID `json:"club_id"`
+	ID                uuid.UUID `json:"id"`
+	MissingFromSource bool      `json:"missing_from_source"`
+}
+
+func (q *Queries) SetMemberMissingFromSource(ctx context.Context, arg SetMemberMissingFromSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberMissingFromSource, arg.ClubID, arg.ID, arg.MissingFromSource)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateMemberDepartmentProjection = `-- name: UpdateMemberDepartmentProjection :execrows

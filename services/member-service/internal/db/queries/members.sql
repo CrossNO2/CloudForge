@@ -27,6 +27,20 @@ WHERE club_id = $1
   AND id = $2
 LIMIT 1;
 
+-- name: GetMemberByCode :one
+SELECT id, club_id, account_id, member_code, full_name, date_of_birth, email, phone, gender, hometown, university_cohort_id, club_cohort_id, current_department_id, status, joined_at, missing_from_source, created_at, updated_at
+FROM members
+WHERE club_id = $1
+  AND member_code = TRIM(sqlc.arg(member_code)::text)
+LIMIT 1;
+
+-- name: SetMemberMissingFromSource :execrows
+UPDATE members
+SET missing_from_source = $3,
+    updated_at = NOW()
+WHERE club_id = $1
+  AND id = $2;
+
 -- name: UpdateMemberProfile :one
 UPDATE members
 SET full_name = COALESCE(sqlc.narg(full_name)::text, full_name),

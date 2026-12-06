@@ -30,6 +30,34 @@ type ClubCohort struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type DataSource struct {
+	ID                 uuid.UUID   `json:"id"`
+	ClubID             uuid.UUID   `json:"club_id"`
+	SourceType         string      `json:"source_type"`
+	SourceName         string      `json:"source_name"`
+	ExternalResourceID pgtype.Text `json:"external_resource_id"`
+	Status             string      `json:"status"`
+	CreatedAt          time.Time   `json:"created_at"`
+}
+
+type ExternalRecordLink struct {
+	ID                uuid.UUID   `json:"id"`
+	ClubID            uuid.UUID   `json:"club_id"`
+	DataSourceID      uuid.UUID   `json:"data_source_id"`
+	ExternalRowKey    string      `json:"external_row_key"`
+	MemberID          uuid.UUID   `json:"member_id"`
+	LastSeenRunID     pgtype.UUID `json:"last_seen_run_id"`
+	MissingFromSource bool        `json:"missing_from_source"`
+}
+
+type FieldMapping struct {
+	ID           uuid.UUID `json:"id"`
+	ClubID       uuid.UUID `json:"club_id"`
+	DataSourceID uuid.UUID `json:"data_source_id"`
+	SourceColumn string    `json:"source_column"`
+	TargetField  string    `json:"target_field"`
+}
+
 type Member struct {
 	ID                  uuid.UUID   `json:"id"`
 	ClubID              uuid.UUID   `json:"club_id"`
@@ -60,6 +88,15 @@ type MemberExternalIdentifier struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type MemberImportRecord struct {
+	ID             uuid.UUID `json:"id"`
+	ClubID         uuid.UUID `json:"club_id"`
+	SyncRunID      uuid.UUID `json:"sync_run_id"`
+	FileName       string    `json:"file_name"`
+	ChecksumSha256 string    `json:"checksum_sha256"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
 type MemberStatusHistory struct {
 	ID                 uuid.UUID   `json:"id"`
 	ClubID             uuid.UUID   `json:"club_id"`
@@ -69,6 +106,46 @@ type MemberStatusHistory struct {
 	Reason             string      `json:"reason"`
 	ChangedByAccountID uuid.UUID   `json:"changed_by_account_id"`
 	ChangedAt          time.Time   `json:"changed_at"`
+}
+
+type SyncConflict struct {
+	ID                  uuid.UUID          `json:"id"`
+	ClubID              uuid.UUID          `json:"club_id"`
+	SyncRunID           uuid.UUID          `json:"sync_run_id"`
+	MemberID            uuid.UUID          `json:"member_id"`
+	FieldName           string             `json:"field_name"`
+	ClubhubValue        pgtype.Text        `json:"clubhub_value"`
+	SourceValue         pgtype.Text        `json:"source_value"`
+	ResolutionStatus    string             `json:"resolution_status"`
+	ResolvedByAccountID pgtype.UUID        `json:"resolved_by_account_id"`
+	ResolvedAt          pgtype.Timestamptz `json:"resolved_at"`
+}
+
+type SyncRun struct {
+	ID                   uuid.UUID          `json:"id"`
+	ClubID               uuid.UUID          `json:"club_id"`
+	DataSourceID         uuid.UUID          `json:"data_source_id"`
+	TriggeredByAccountID uuid.UUID          `json:"triggered_by_account_id"`
+	IdempotencyKey       pgtype.Text        `json:"idempotency_key"`
+	Status               string             `json:"status"`
+	TotalRead            int32              `json:"total_read"`
+	CreatedCount         int32              `json:"created_count"`
+	UpdatedCount         int32              `json:"updated_count"`
+	UnchangedCount       int32              `json:"unchanged_count"`
+	ErrorCount           int32              `json:"error_count"`
+	ConflictCount        int32              `json:"conflict_count"`
+	StartedAt            time.Time          `json:"started_at"`
+	FinishedAt           pgtype.Timestamptz `json:"finished_at"`
+}
+
+type SyncRunItem struct {
+	ID             uuid.UUID   `json:"id"`
+	SyncRunID      uuid.UUID   `json:"sync_run_id"`
+	RowNumber      int32       `json:"row_number"`
+	MemberID       pgtype.UUID `json:"member_id"`
+	Classification string      `json:"classification"`
+	RawPayload     []byte      `json:"raw_payload"`
+	ErrorMessage   pgtype.Text `json:"error_message"`
 }
 
 type UniversityCohort struct {
