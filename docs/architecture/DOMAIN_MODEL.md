@@ -1,89 +1,81 @@
-# ClubHub — Domain Model
+# ClubHub — Domain Model (v3.0)
 
-This document defines the five core **Bounded Contexts**, their entities, value objects, state machines, and mandatory domain invariants.
-
----
-
-## 1. Cross-Cutting Domain Principles
-
-1. **Multi-Club Tenancy**: `Club` is the primary tenant boundary. Every domain aggregate inside Member, Organization, Event, and Attendance belongs to a single `club_id`.
-2. **Account ≠ Member**: An `Account` represents a login identity across the platform. A `Member` represents a person's membership record inside a specific `Club`. One `Account` may link to multiple `Member` records (across different clubs), and a `Member` record may exist prior to `Account` creation (`account_id` nullable).
-3. **Role ≠ Position**:
-   - `Role`: System authorization level (`SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`, `MEMBER`, `APPLICANT`) managed by **Identity Service**.
-   - `Position`: Organizational title (e.g., *President*, *Treasurer*, *Tech Lead*) managed by **Organization Service**.
-4. **Soft Lifecycle / Historical Preservation**: Members, department assignments, position appointments, and event registrations preserve full history rather than being hard-deleted.
+This document defines the domain principles, bounded contexts, state machines, and invariants for **ClubHub v3.0**.
 
 ---
 
-## 2. Bounded Contexts & Invariants
+## 1. Core Domain Design Principles
 
-### Context 1: Identity & Authorization (`identity-service`)
-- **Entities**: `Account`, `RefreshToken`, `Role`, `Permission`, `AccountClubRole`.
-- **Key Invariants**:
-  - Email addresses are normalized (lowercase/trimmed) and globally unique per `Account`.
-  - Passwords are stored strictly as cryptographic hashes; plaintext passwords never leave request parsing.
-  - Refresh tokens are stored as cryptographic hashes (`token_hash`), tied to a `token_family_id` to detect reuse.
-  - If a revoked refresh token is presented again, all active tokens in that `token_family_id` must be revoked immediately.
-  - Role assignments bind `(account_id, role_id, club_id, optional department_id)`. `SUPER_ADMIN` is platform-scoped (`club_id IS NULL`); `DEPARTMENT_LEADER` requires `department_id`; club-level roles require `club_id`.
+1. **Account and Member Are Independent**: An `Account` represents an authorized system operator; a `Member` represents a club member record. Members do not require accounts.
+2. **Multi-Club Scoping**: Every operational aggregate belongs to a `club_id`.
+3. **Database Ownership**: Each service owns its PostgreSQL database/schema; cross-service SQL access is forbidden.
+4. **Historical Preservation**: Member status changes, department transfers, position appointments, event status changes, attendance corrections, and sync runs preserve immutable history.
+5. **Untrusted External Sources**: Spreadsheets (Excel/CSV/Google Sheets) are external inputs—never blindly overwrite existing ClubHub records or auto-delete members when rows disappear upstream.
+6. **Role ≠ Position**: Organizational `Position` (from `organization-service`) never implies system authorization `Role` (from `identity-service`).
 
 ---
 
-### Context 2: Member Management (`member-service`)
-- **Entities**: `Member`, `UniversityCohort`, `ClubCohort`, `MemberStatusHistory`.
-- **Lifecycle State Machine**:
-  - Valid statuses: `ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`.
-  - Transitions:
-    - `ACTIVE` → `SUSPENDED` | `ON_LEAVE` | `ALUMNI` | `INACTIVE`
-    - `SUSPENDED` → `ACTIVE` | `INACTIVE`
-    - `ON_LEAVE` → `ACTIVE` | `INACTIVE` | `ALUMNI`
-    - `INACTIVE` → `REJOINED` | `ALUMNI`
-    - `REJOINED` → `ACTIVE` | `SUSPENDED` | `ON_LEAVE` | `ALUMNI` | `INACTIVE`
-    - `ALUMNI` → `REJOINED`
-- **Key Invariants**:
-  - `member_code` is unique within a `club_id`.
-  - If linked, `account_id` is unique within a `club_id` (one account cannot own two member profiles in the same club).
-  - `university_cohort_id` and `club_cohort_id` have independent lifecycles and remain immutable across department transfers.
-  - Every status change appends an immutable `MemberStatusHistory` entry within the same DB transaction.
+## 2. Bounded Contexts & Domain Entities
 
----
+### 2.1 Identity Domain (`identity-service`)
+- **Entities**: `accounts`, `roles`, `permissions`, `role_permissions`, `account_club_roles`, `account_sessions`, `refresh_tokens`.
+- **MVP System Roles**: `SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`.
+- **Invariants**:
+  - Normalized emails (`LOWER(TRIM(email))`) are unique across `accounts`.
+  - Refresh tokens are stored strictly as SHA-256 hashes tied to a `token_family_id`; reuse of a revoked token revokes the entire family immediately.
+  - Failed login attempts are tracked/rate-limited to mitigate brute-force attacks.
+  - `SUPER_ADMIN` is platform-scoped (`club_id IS NULL`); `DEPARTMENT_LEADER` requires `(club_id, department_id)`.
 
-### Context 3: Organization Management (`organization-service`)
-- **Entities**: `Club`, `Department`, `Position`, `MemberDepartmentAssignment`, `MemberPositionAssignment`.
-- **Key Invariants**:
-  - **Single Active Department**: For any `(club_id, member_id)`, at most **one** `MemberDepartmentAssignment` may have `ended_at IS NULL`.
-  - **Transfer Atomicity**: Moving a member from Department A to Department B closes A (`ended_at = now()`) and inserts B (`started_at = now(), ended_at = NULL`) in one transaction.
-  - **Position Scope Rule**:
-    - `Position.scope = 'CLUB'` → `MemberPositionAssignment.department_id` MUST be `NULL`.
-    - `Position.scope = 'DEPARTMENT'` → `MemberPositionAssignment.department_id` MUST NOT be `NULL` and must belong to the same `club_id`.
-  - **Concurrent Positions Allowed**: A member may simultaneously hold an active `CLUB` position and an active `DEPARTMENT` position.
-  - **Effective Time Bounds**: `ended_at IS NULL OR ended_at >= started_at`.
+### 2.2 Member Domain (`member-service`)
+- **Entities**: `university_cohorts`, `club_cohorts`, `members`, `member_status_history`, `member_external_identifiers`, `member_import_records`.
+- **Lifecycle Statuses**: `ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`.
+- **Invariants**:
+  - `member_code` is unique per `club_id`.
+  - Optional `account_id` is nullable and unique per `club_id` when linked.
+  - Optional personal attributes (`date_of_birth`, `gender`, `hometown`) are collected only when required by the club.
+  - Every lifecycle status change appends `member_status_history` atomically in the same transaction.
+  - Members with operational history are never hard-deleted.
 
----
+### 2.3 Spreadsheet Synchronization Domain (Module inside `member-service` for `M4`–`M5`)
+- **Entities**: `data_sources`, `field_mappings`, `sync_runs`, `sync_run_items`, `external_record_links`, `sync_conflicts`.
+- **Record Classification**: `NEW`, `UPDATED`, `UNCHANGED`, `DUPLICATE`, `CONFLICT`, `INVALID`, `ARCHIVED`.
+- **Sync Run Statuses**: `PENDING`, `PROCESSING`, `COMPLETED`, `COMPLETED_WITH_ERRORS`, `FAILED`, `CANCELLED`.
+- **Invariants**:
+  - Never match records by `full_name` alone or auto-merge on email alone; rely on `member_code` and `external_record_links`.
+  - Every sync requires a dry-run **preview** before confirmed execution.
+  - Field-level discrepancies against ClubHub modifications produce `sync_conflicts` requiring manager decision—never silent overwrite.
+  - Source rows deleted upstream mark the link (`missing_from_source`) rather than deleting the `Member`.
 
-### Context 4: Event Management (`event-service`)
-- **Entities**: `Event`, `EventRegistration`, `IdempotencyKey`.
-- **Event State Machine**:
-  - `DRAFT` → `PUBLISHED` | `CANCELLED`
-  - `PUBLISHED` → `COMPLETED` | `CANCELLED`
-  - `COMPLETED` and `CANCELLED` are terminal states.
-- **Registration Statuses**: `REGISTERED`, `CANCELLED`.
-- **Key Invariants**:
-  - Only `PUBLISHED` events accept new registrations.
-  - **Zero Overselling**: `0 <= registered_count <= capacity` at all times, enforced by atomic SQL update (`registered_count < capacity`) and DB `CHECK` constraint.
-  - **Business Uniqueness**: At most one active (`REGISTERED`) registration per `(event_id, member_id)`.
-  - **Request Idempotency**: Retrying a registration request with the same `(scope, idempotency_key)` and identical request payload hash returns the stored response without mutating `registered_count`. Reusing the same `Idempotency-Key` with a different payload returns `409 Conflict` (`IDEMPOTENCY_CONFLICT`).
+### 2.4 Organization Domain (`organization-service`)
+- **Entities**: `clubs`, `departments`, `positions`, `member_department_assignments`, `member_position_appointments`.
+- **Invariants**:
+  - **Single Active Department**: At most one active `member_department_assignments` row (`end_date IS NULL`) per `(club_id, member_id)`.
+  - **Position Scope Consistency**:
+    - `CLUB` position → `department_id IS NULL`.
+    - `DEPARTMENT` position → `department_id IS NOT NULL` within the same `club_id`.
+  - Simultaneous `CLUB` and `DEPARTMENT` appointments are allowed.
+  - Department transfers close the previous assignment and create the new one in a single transaction without mutating `university_cohort` or `club_cohort`.
 
----
+### 2.5 Event Domain (`event-service`)
+- **Entities**: `events`, `event_categories`, `event_participants`, `event_status_history`, `idempotency_keys`.
+- **Event State Machine**: `DRAFT` → `PUBLISHED` | `CANCELLED`; `PUBLISHED` → `COMPLETED` | `CANCELLED`.
+- **Invariants**:
+  - Authorized managers register/update `event_participants` (no member account required).
+  - **Zero Overselling**: `0 <= registered_count <= capacity`, enforced by atomic SQL updates and DB `CHECK` constraints.
+  - **Business Uniqueness**: At most one active participant record per `(event_id, member_id)`.
+  - **Request Idempotency**: Retries with the same `(club_id, scope, idempotency_key)` and payload hash replay the original response without duplicating capacity decrements/increments.
 
-### Context 5: Attendance Management (`attendance-service`)
-- **Entities**: `AttendanceSession`, `QRToken`, `AttendanceRecord`.
-- **Session State Machine**:
-  - `SCHEDULED` → `OPEN` → `CLOSED` (also `SCHEDULED` → `CLOSED` if cancelled).
-- **Check-in Methods**: `QR_SCAN`, `MANUAL`.
-- **Key Invariants**:
-  - Each session belongs to a single `(club_id, event_id)` and has explicit `starts_at < ends_at`.
-  - QR tokens are opaque random secrets; only `token_hash` (e.g., SHA-256) is stored in PostgreSQL. **Zero PII** is embedded in the QR payload.
-  - A QR token is valid only when: `revoked_at IS NULL`, `expires_at > now()`, and its parent session is `OPEN` within the allowed check-in window.
-  - Rotating a QR token revokes the previous active token for that session and issues a new one.
-  - **Duplicate Check-in Prevention**: At most one `AttendanceRecord` per `(session_id, member_id)`, enforced by a database `UNIQUE` constraint.
-  - Manual attendance requires an authorized actor (`actor_account_id`) and a non-empty `note`/`reason`.
+### 2.6 Attendance Domain (`attendance-service`)
+- **Entities**: `attendance_sessions`, `attendance_records`, `attendance_change_history`.
+- **Session State Machine**: `SCHEDULED` → `OPEN` → `CLOSED`.
+- **Attendance Statuses**: `PRESENT`, `ABSENT`, `EXCUSED`.
+- **Invariants**:
+  - Admin-managed attendance only (no QR self-check-in in MVP).
+  - At most one `attendance_records` row per `(session_id, member_id)` enforced by `UNIQUE(session_id, member_id)`.
+  - Every record captures `recorded_by_account_id` and `recorded_at`; every status edit records `updated_by_account_id`, `updated_at`, reason, and appends an immutable `attendance_change_history` entry.
+
+### 2.7 Audit Domain (`audit_logs` — shared module initially, extractable to `audit-service`)
+- **Entities**: `audit_logs`.
+- **Invariants**:
+  - Append-only record of `actor_account_id`, `club_id`, `action`, `entity_type`, `entity_id`, `metadata` (JSONB), and `created_at`.
+  - Never stores plaintext passwords, tokens, or unnecessary sensitive PII.

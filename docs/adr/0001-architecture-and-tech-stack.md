@@ -1,6 +1,7 @@
 # ADR-0001: Go-First Incremental Microservices & PostgreSQL Architecture
 
 - **Status**: Accepted
+- **Updated by**: [ADR-0002](./0002-v3-admin-first-pivot.md) (v3.0 admin-first product scope)
 - **Date**: 2026-12-06
 - **Authors**: Project Owner, Antigravity (Orchestrator)
 
