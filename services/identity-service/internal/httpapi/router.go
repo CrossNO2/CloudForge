@@ -15,7 +15,7 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewRouter constructs the HTTP router with observability middleware, health probes, and auth routes.
+// NewRouter constructs the HTTP router with observability middleware, health probes, and v3.0 admin auth routes.
 func NewRouter(logger *slog.Logger, db Pinger, tokens *auth.TokenManager, authHandler *AuthHandler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(RequestID)
@@ -48,15 +48,30 @@ func NewRouter(logger *slog.Logger, db Pinger, tokens *auth.TokenManager, authHa
 	})
 
 	if authHandler != nil && tokens != nil {
-		r.Route("/api/v1/auth", func(authRouter chi.Router) {
-			authRouter.Post("/register", authHandler.Register)
-			authRouter.Post("/login", authHandler.Login)
-			authRouter.Post("/refresh", authHandler.Refresh)
+		r.Route("/api/v1", func(v1 chi.Router) {
+			v1.Route("/auth", func(authRouter chi.Router) {
+				authRouter.Post("/login", authHandler.Login)
+				authRouter.Post("/refresh", authHandler.Refresh)
 
-			authRouter.Group(func(protected chi.Router) {
-				protected.Use(Authenticate(tokens))
-				protected.Post("/logout", authHandler.Logout)
-				protected.Get("/me", authHandler.Me)
+				authRouter.Group(func(protected chi.Router) {
+					protected.Use(Authenticate(tokens))
+					protected.Post("/logout", authHandler.Logout)
+					protected.Get("/me", authHandler.Me)
+				})
+			})
+
+			v1.Group(func(platformAdmin chi.Router) {
+				platformAdmin.Use(Authenticate(tokens))
+				platformAdmin.Use(RequirePlatformAdmin())
+				platformAdmin.Post("/accounts", authHandler.ProvisionGlobalAccount)
+			})
+
+			v1.Route("/clubs/{club_id}", func(clubRouter chi.Router) {
+				clubRouter.Use(Authenticate(tokens))
+				clubRouter.Use(RequireClubAdmin("club_id"))
+				clubRouter.Post("/admin-accounts", authHandler.ProvisionClubAdminAccount)
+				clubRouter.Post("/accounts/{account_id}/roles", authHandler.GrantClubRole)
+				clubRouter.Delete("/accounts/{account_id}/roles/{assignment_id}", authHandler.RevokeClubRole)
 			})
 		})
 	}

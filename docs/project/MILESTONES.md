@@ -21,7 +21,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 |---|---|---|---|---|---|---|
 | `M0` | Product Discovery & Repository Foundation | Phase 0 | Foundation | None | `ACCEPTED` | `13d574e` |
 | `M1` | Architecture & Database Foundation (v3.0 Alignment) | Phase 1 | Foundation | `M0` | `ACCEPTED` | v3.0 aligned on `docs` / `main` |
-| `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `IN_PROGRESS` | `f0e2968` (local WIP on `feature/identity-service`) |
+| `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | merged to `backend` / `main` |
 | `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `NOT_STARTED` | — |
 | `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `NOT_STARTED` | — |
 | `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
@@ -59,8 +59,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 ### M2 — Identity & Authorization MVP
 - **Objective**: Admin-only authentication (`SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`), bcrypt password hashing, JWT access tokens, rotating refresh tokens with reuse detection, admin-managed account creation (+ bootstrap), scoped RBAC middleware, login failure rate limiting, and security audit logging.
 - **Progress**:
-  - Slice 1 (`b6a71d5`) & Slice 2 WIP (`f0e2968` local on `feature/identity-service`) complete with passing unit & PostgreSQL integration tests.
-  - Pending v3.0 adjustments (migration `000002`, replace public registration with admin-managed provisioning, add RBAC/scope middleware, login lockout, and local `audit_logs`) after `M1` v3.0 alignment is merged.
+  - Slice 1 (`b6a71d5`), Slice 2 WIP (`f0e2968`), Slice 3A (`cd9d5f0` — migration `000002` + `sqlc`), and Slice 3B (v3.0 admin provisioning, RBAC scopes, lockout, sessions, audit logs) complete and verified with `go test -count=1 -race ./...` against PostgreSQL.
 - **Acceptance Criteria (v3.0)**:
   1. Migration `000002` adds `accounts.failed_login_attempts`, `accounts.locked_until`, `roles.is_login_allowed` (`FALSE` for `MEMBER`/`APPLICANT`), `account_sessions`, and `audit_logs` cleanly (`up`/`down 1`/`up`) without modifying `000001`.
   2. Public self-registration does not exist (`404`); `SUPER_ADMIN` bootstrap is idempotent via env config; `POST /api/v1/accounts` (`SUPER_ADMIN`) and `POST /api/v1/clubs/{club_id}/admin-accounts` (`CLUB_ADMIN`) enforce role/club boundaries (`201`, `409` duplicate email).
@@ -69,7 +68,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
   5. Negative authorization tests pass for cross-club access (`403`), privilege escalation (`403`), `DEPARTMENT_LEADER` calling admin-provisioning endpoints (`403`), and assigning non-login roles (`422`/`403`).
   6. Security events (`LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `TOKEN_REUSE_DETECTED`, `ADMIN_ACCOUNT_CREATED`, `ROLE_GRANTED`, `ROLE_REVOKED`) persist in `identity_db.audit_logs` with zero secrets/tokens.
   7. `sqlc generate`, `gofmt -l .`, `go vet ./...`, `go test -count=1 -race ./...`, and `go build ./cmd/server` all pass.
-- **Status**: `IN_PROGRESS`
+- **Status**: `ACCEPTED`
 
 ### M3 — Member Management MVP
 - **Objective**: Member CRUD, search/filtering/pagination, lifecycle states (`ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`), independent `University Cohort` / `Club Cohort`, status history, and `member_external_identifiers` (no hard deletes).

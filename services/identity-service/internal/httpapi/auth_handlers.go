@@ -8,10 +8,12 @@ import (
 	"strings"
 
 	"github.com/CrossNO2/CloudForge/services/identity-service/internal/auth"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 )
 
-// AuthHandler exposes HTTP endpoints for account registration, login, refresh, logout, and /me.
+// AuthHandler exposes v3.0 admin authentication and scoped role-provisioning endpoints.
 type AuthHandler struct {
 	service  *auth.Service
 	validate *validator.Validate
@@ -27,12 +29,6 @@ func NewAuthHandler(service *auth.Service, logger *slog.Logger) *AuthHandler {
 	}
 }
 
-type registerRequest struct {
-	Email    string `json:"email" validate:"required,email,max=255"`
-	Password string `json:"password" validate:"required,min=8,max=72"`
-	FullName string `json:"full_name" validate:"required,min=2,max=150"`
-}
-
 type loginRequest struct {
 	Email    string `json:"email" validate:"required,email,max=255"`
 	Password string `json:"password" validate:"required,min=1,max=72"`
@@ -46,24 +42,26 @@ type logoutRequest struct {
 	RefreshToken string `json:"refresh_token" validate:"required"`
 }
 
-// Register handles POST /api/v1/auth/register.
-func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
-	var req registerRequest
-	if !decodeAndValidate(w, r, h.validate, &req) {
-		return
-	}
+type provisionGlobalAccountRequest struct {
+	Email        string     `json:"email" validate:"required,email,max=255"`
+	Password     string     `json:"password" validate:"required,min=8,max=72"`
+	FullName     string     `json:"full_name" validate:"required,min=2,max=150"`
+	RoleCode     string     `json:"role_code" validate:"required"`
+	ClubID       *uuid.UUID `json:"club_id"`
+	DepartmentID *uuid.UUID `json:"department_id"`
+}
 
-	account, err := h.service.Register(r.Context(), auth.RegisterInput{
-		Email:    req.Email,
-		Password: req.Password,
-		FullName: req.FullName,
-	})
-	if err != nil {
-		h.handleServiceError(w, r, err)
-		return
-	}
+type provisionClubAdminRequest struct {
+	Email        string     `json:"email" validate:"required,email,max=255"`
+	Password     string     `json:"password" validate:"required,min=8,max=72"`
+	FullName     string     `json:"full_name" validate:"required,min=2,max=150"`
+	RoleCode     string     `json:"role_code" validate:"required"`
+	DepartmentID *uuid.UUID `json:"department_id"`
+}
 
-	WriteJSON(w, http.StatusCreated, account)
+type grantRoleRequest struct {
+	RoleCode     string     `json:"role_code" validate:"required"`
+	DepartmentID *uuid.UUID `json:"department_id"`
 }
 
 // Login handles POST /api/v1/auth/login.
@@ -74,8 +72,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	res, err := h.service.Login(r.Context(), auth.LoginInput{
-		Email:    req.Email,
-		Password: req.Password,
+		Email:     req.Email,
+		Password:  req.Password,
+		UserAgent: r.UserAgent(),
+		IPAddress: r.RemoteAddr,
 	})
 	if err != nil {
 		h.handleServiceError(w, r, err)
@@ -139,18 +139,151 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, me)
 }
 
+// ProvisionGlobalAccount handles POST /api/v1/accounts (SUPER_ADMIN only).
+func (h *AuthHandler) ProvisionGlobalAccount(w http.ResponseWriter, r *http.Request) {
+	claims, ok := ClaimsFromContext(r.Context())
+	if !ok {
+		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication token is required.")
+		return
+	}
+
+	var req provisionGlobalAccountRequest
+	if !decodeAndValidate(w, r, h.validate, &req) {
+		return
+	}
+
+	res, err := h.service.ProvisionAccount(r.Context(), claims, auth.ProvisionAccountInput{
+		Email:        req.Email,
+		Password:     req.Password,
+		FullName:     req.FullName,
+		RoleCode:     req.RoleCode,
+		ClubID:       req.ClubID,
+		DepartmentID: req.DepartmentID,
+	})
+	if err != nil {
+		h.handleServiceError(w, r, err)
+		return
+	}
+
+	WriteJSON(w, http.StatusCreated, res)
+}
+
+// ProvisionClubAdminAccount handles POST /api/v1/clubs/{club_id}/admin-accounts (SUPER_ADMIN or CLUB_ADMIN).
+func (h *AuthHandler) ProvisionClubAdminAccount(w http.ResponseWriter, r *http.Request) {
+	claims, ok := ClaimsFromContext(r.Context())
+	if !ok {
+		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication token is required.")
+		return
+	}
+
+	clubID, err := uuid.Parse(chi.URLParam(r, "club_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid club_id path parameter.")
+		return
+	}
+
+	var req provisionClubAdminRequest
+	if !decodeAndValidate(w, r, h.validate, &req) {
+		return
+	}
+
+	res, err := h.service.ProvisionAccount(r.Context(), claims, auth.ProvisionAccountInput{
+		Email:        req.Email,
+		Password:     req.Password,
+		FullName:     req.FullName,
+		RoleCode:     req.RoleCode,
+		ClubID:       &clubID,
+		DepartmentID: req.DepartmentID,
+	})
+	if err != nil {
+		h.handleServiceError(w, r, err)
+		return
+	}
+
+	WriteJSON(w, http.StatusCreated, res)
+}
+
+// GrantClubRole handles POST /api/v1/clubs/{club_id}/accounts/{account_id}/roles.
+func (h *AuthHandler) GrantClubRole(w http.ResponseWriter, r *http.Request) {
+	claims, ok := ClaimsFromContext(r.Context())
+	if !ok {
+		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication token is required.")
+		return
+	}
+
+	clubID, err := uuid.Parse(chi.URLParam(r, "club_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid club_id path parameter.")
+		return
+	}
+	accountID, err := uuid.Parse(chi.URLParam(r, "account_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid account_id path parameter.")
+		return
+	}
+
+	var req grantRoleRequest
+	if !decodeAndValidate(w, r, h.validate, &req) {
+		return
+	}
+
+	binding, err := h.service.GrantRole(r.Context(), claims, accountID, clubID, req.RoleCode, req.DepartmentID)
+	if err != nil {
+		h.handleServiceError(w, r, err)
+		return
+	}
+
+	WriteJSON(w, http.StatusCreated, binding)
+}
+
+// RevokeClubRole handles DELETE /api/v1/clubs/{club_id}/accounts/{account_id}/roles/{assignment_id}.
+func (h *AuthHandler) RevokeClubRole(w http.ResponseWriter, r *http.Request) {
+	claims, ok := ClaimsFromContext(r.Context())
+	if !ok {
+		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication token is required.")
+		return
+	}
+
+	clubID, err := uuid.Parse(chi.URLParam(r, "club_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid club_id path parameter.")
+		return
+	}
+	accountID, err := uuid.Parse(chi.URLParam(r, "account_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid account_id path parameter.")
+		return
+	}
+	assignmentID, err := uuid.Parse(chi.URLParam(r, "assignment_id"))
+	if err != nil {
+		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Invalid assignment_id path parameter.")
+		return
+	}
+
+	if err := h.service.RevokeRole(r.Context(), claims, accountID, clubID, assignmentID); err != nil {
+		h.handleServiceError(w, r, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *AuthHandler) handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, auth.ErrEmailAlreadyExists):
-		WriteError(w, r, http.StatusConflict, "RESOURCE_CONFLICT", "An account with this email already exists.")
+	case errors.Is(err, auth.ErrEmailAlreadyExists), errors.Is(err, auth.ErrRoleAlreadyAssigned):
+		WriteError(w, r, http.StatusConflict, "RESOURCE_CONFLICT", err.Error())
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid email or password.")
-	case errors.Is(err, auth.ErrAccountDisabled):
-		WriteError(w, r, http.StatusForbidden, "FORBIDDEN", "Account is not active.")
 	case errors.Is(err, auth.ErrTokenReused), errors.Is(err, auth.ErrInvalidToken):
 		WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Refresh token is invalid, expired, or revoked.")
+	case errors.Is(err, auth.ErrAccountLocked):
+		WriteError(w, r, http.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Account is temporarily locked due to repeated failed login attempts.")
+	case errors.Is(err, auth.ErrAccountDisabled), errors.Is(err, auth.ErrForbidden):
+		WriteError(w, r, http.StatusForbidden, "FORBIDDEN", "You do not have permission to perform this action.")
+	case errors.Is(err, auth.ErrRoleNotLoginAllowed), errors.Is(err, auth.ErrInvalidRoleScope):
+		WriteError(w, r, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err.Error())
 	case errors.Is(err, auth.ErrNotFound):
-		WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "Account not found.")
+		WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "Requested resource was not found.")
 	default:
 		h.logger.ErrorContext(r.Context(), "auth request failed",
 			slog.String("request_id", RequestIDFromContext(r.Context())),

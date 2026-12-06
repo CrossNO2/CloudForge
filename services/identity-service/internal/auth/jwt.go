@@ -25,6 +25,35 @@ type AccessClaims struct {
 	jwt.RegisteredClaims
 }
 
+// IsSuperAdmin reports whether the caller holds an active platform-wide SUPER_ADMIN role.
+func (c *AccessClaims) IsSuperAdmin() bool {
+	if c == nil {
+		return false
+	}
+	for _, r := range c.Roles {
+		if r.RoleCode == "SUPER_ADMIN" && r.ClubID == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// CanManageClub reports whether the caller is SUPER_ADMIN or CLUB_ADMIN for clubID.
+func (c *AccessClaims) CanManageClub(clubID uuid.UUID) bool {
+	if c == nil {
+		return false
+	}
+	if c.IsSuperAdmin() {
+		return true
+	}
+	for _, r := range c.Roles {
+		if r.RoleCode == "CLUB_ADMIN" && r.ClubID != nil && *r.ClubID == clubID {
+			return true
+		}
+	}
+	return false
+}
+
 // TokenManager issues and verifies HS256 JWT access tokens.
 type TokenManager struct {
 	secret    []byte

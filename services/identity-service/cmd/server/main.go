@@ -61,7 +61,23 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("init token manager: %w", err)
 	}
-	authService := auth.NewService(pool, tokenManager, cfg.JWTRefreshTTL, logger)
+	authService := auth.NewService(pool, tokenManager, cfg.JWTRefreshTTL, auth.ServiceOptions{
+		MaxLoginAttempts: cfg.LoginMaxAttempts,
+		LockDuration:     cfg.LoginLockDuration,
+	}, logger)
+
+	if cfg.BootstrapEmail != "" && cfg.BootstrapPassword != "" {
+		bootCtx, bootCancel := context.WithTimeout(ctx, 5*time.Second)
+		created, bootErr := authService.BootstrapSuperAdmin(bootCtx, cfg.BootstrapEmail, cfg.BootstrapPassword, cfg.BootstrapFullName)
+		bootCancel()
+		if bootErr != nil {
+			return fmt.Errorf("bootstrap super admin: %w", bootErr)
+		}
+		if created {
+			logger.Info("bootstrapped initial SUPER_ADMIN account")
+		}
+	}
+
 	authHandler := httpapi.NewAuthHandler(authService, logger)
 
 	srv := &http.Server{

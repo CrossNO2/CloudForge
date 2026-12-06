@@ -9,14 +9,19 @@ import (
 
 // Config holds runtime configuration for identity-service.
 type Config struct {
-	AppEnv          string
-	Port            int
-	DatabaseURL     string
-	LogLevel        string
-	ShutdownTimeout time.Duration
-	JWTSecret       string
-	JWTAccessTTL    time.Duration
-	JWTRefreshTTL   time.Duration
+	AppEnv            string
+	Port              int
+	DatabaseURL       string
+	LogLevel          string
+	ShutdownTimeout   time.Duration
+	JWTSecret         string
+	JWTAccessTTL      time.Duration
+	JWTRefreshTTL     time.Duration
+	LoginMaxAttempts  int
+	LoginLockDuration time.Duration
+	BootstrapEmail    string
+	BootstrapPassword string
+	BootstrapFullName string
 }
 
 // Load reads configuration from environment variables with safe local defaults.
@@ -42,6 +47,16 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	loginMaxAttempts, err := envInt("LOGIN_MAX_ATTEMPTS", 5)
+	if err != nil {
+		return Config{}, err
+	}
+
+	loginLockDuration, err := envDuration("LOGIN_LOCK_DURATION", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -53,14 +68,19 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		AppEnv:          envString("APP_ENV", "local"),
-		Port:            port,
-		DatabaseURL:     dbURL,
-		LogLevel:        envString("LOG_LEVEL", "info"),
-		ShutdownTimeout: shutdownTimeout,
-		JWTSecret:       jwtSecret,
-		JWTAccessTTL:    jwtAccessTTL,
-		JWTRefreshTTL:   jwtRefreshTTL,
+		AppEnv:            envString("APP_ENV", "local"),
+		Port:              port,
+		DatabaseURL:       dbURL,
+		LogLevel:          envString("LOG_LEVEL", "info"),
+		ShutdownTimeout:   shutdownTimeout,
+		JWTSecret:         jwtSecret,
+		JWTAccessTTL:      jwtAccessTTL,
+		JWTRefreshTTL:     jwtRefreshTTL,
+		LoginMaxAttempts:  loginMaxAttempts,
+		LoginLockDuration: loginLockDuration,
+		BootstrapEmail:    os.Getenv("BOOTSTRAP_SUPER_ADMIN_EMAIL"),
+		BootstrapPassword: os.Getenv("BOOTSTRAP_SUPER_ADMIN_PASSWORD"),
+		BootstrapFullName: envString("BOOTSTRAP_SUPER_ADMIN_NAME", "Platform Super Admin"),
 	}, nil
 }
 
