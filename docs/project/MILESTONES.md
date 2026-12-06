@@ -30,7 +30,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
-| `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
+| `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
 | `M13` | Observability Foundation (OTel, Prometheus, Grafana) | Phase 12 | Operations | `M12` | `NOT_STARTED` | — |
@@ -119,7 +119,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
-- **Dependencies**: `M2`–`M9`. | **Status**: `NOT_STARTED`
+- **Dependencies**: `M2`–`M9`. | **Status**: `ACCEPTED` (`f8b85c0` on `backend`; multi-stage Go/Next.js Dockerfiles, Postgres init + idempotent `migrate-all.sh` + `seed.sql`, and full 9-container live BFF smoke verification).
 
 ### M11 — First AWS Deployment
 - **Objective**: Provision minimum necessary AWS foundation (IAM least privilege, VPC public/private subnets, ALB, ECR, ECS, private RDS PostgreSQL, Secrets Manager, CloudWatch, AWS Budgets) with Project Owner approval before any billable resource creation.
