@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CrossNO2/CloudForge/services/member-service/internal/auth"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -14,8 +15,8 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewRouter constructs the HTTP router with observability middleware and health probes.
-func NewRouter(logger *slog.Logger, db Pinger) http.Handler {
+// NewRouter constructs the HTTP router with observability middleware, health probes, and scoped member routes.
+func NewRouter(logger *slog.Logger, db Pinger, verifier *auth.Verifier, memberHandler *MemberHandler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(RequestID)
 	r.Use(AccessLogger(logger, "member-service"))
@@ -45,6 +46,25 @@ func NewRouter(logger *slog.Logger, db Pinger) http.Handler {
 
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	if verifier != nil && memberHandler != nil {
+		r.Route("/api/v1/clubs/{club_id}", func(clubRouter chi.Router) {
+			clubRouter.Use(Authenticate(verifier))
+			clubRouter.Use(RequireClubAccess("club_id"))
+
+			clubRouter.Post("/university-cohorts", memberHandler.CreateUniversityCohort)
+			clubRouter.Get("/university-cohorts", memberHandler.ListUniversityCohorts)
+			clubRouter.Post("/club-cohorts", memberHandler.CreateClubCohort)
+			clubRouter.Get("/club-cohorts", memberHandler.ListClubCohorts)
+
+			clubRouter.Post("/members", memberHandler.CreateMember)
+			clubRouter.Get("/members", memberHandler.ListMembers)
+			clubRouter.Get("/members/{member_id}", memberHandler.GetMember)
+			clubRouter.Patch("/members/{member_id}", memberHandler.UpdateMember)
+			clubRouter.Post("/members/{member_id}/status", memberHandler.TransitionStatus)
+			clubRouter.Get("/members/{member_id}/status-history", memberHandler.ListStatusHistory)
+		})
+	}
 
 	return r
 }

@@ -12,8 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CrossNO2/CloudForge/services/member-service/internal/auth"
 	"github.com/CrossNO2/CloudForge/services/member-service/internal/config"
 	"github.com/CrossNO2/CloudForge/services/member-service/internal/httpapi"
+	"github.com/CrossNO2/CloudForge/services/member-service/internal/member"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -56,9 +58,16 @@ func run() error {
 		return fmt.Errorf("ping database: %w", err)
 	}
 
+	verifier, err := auth.NewVerifier(cfg.JWTSecret, "clubhub-identity")
+	if err != nil {
+		return fmt.Errorf("init jwt verifier: %w", err)
+	}
+	memberService := member.NewService(pool, logger)
+	memberHandler := httpapi.NewMemberHandler(memberService, logger)
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, pool),
+		Handler:           httpapi.NewRouter(logger, pool, verifier, memberHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
