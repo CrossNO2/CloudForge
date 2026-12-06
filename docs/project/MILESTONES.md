@@ -27,7 +27,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
-| `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `NOT_STARTED` | — |
+| `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `NOT_STARTED` | — |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `NOT_STARTED` | — |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
@@ -101,7 +101,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M8 — Admin-Managed Attendance MVP
 - **Objective**: Multi-session event attendance recorded by authorized managers (single, bulk, or import), statuses (`PRESENT`, `ABSENT`, `EXCUSED`), unique `(session_id, member_id)` enforcement, and `attendance_change_history` + audit trail. (No QR self-check-in in MVP.)
-- **Dependencies**: `M7`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`8be8552` — `attendance_db`, migration `000001_init_attendance`, `sqlc`, health probes, DB constraint tests) and Slice 2 (`4de8b86` — HS256 JWT + scoped RBAC, `event-service` participant import, single & duplicate-safe bulk recording, audited corrections restricted to club-wide admins, `audit_logs`, E2E `-race` tests) merged into `backend` (`ac3fd78`).
+- **Dependencies**: `M7`. | **Status**: `ACCEPTED`
 
 ### M9 — Management Dashboard & Audit Log
 - **Objective**: Real PostgreSQL-backed club/department/cohort/event/attendance statistics endpoints and queryable operational `audit_logs` across critical administrative actions.
