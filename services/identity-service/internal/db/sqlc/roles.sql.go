@@ -12,6 +12,76 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const assignAccountRole = `-- name: AssignAccountRole :one
+INSERT INTO account_club_roles (
+    id,
+    account_id,
+    role_id,
+    club_id,
+    department_id,
+    granted_by
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6
+)
+RETURNING id, account_id, role_id, club_id, department_id, granted_by, created_at, revoked_at
+`
+
+type AssignAccountRoleParams struct {
+	ID           uuid.UUID   `json:"id"`
+	AccountID    uuid.UUID   `json:"account_id"`
+	RoleID       uuid.UUID   `json:"role_id"`
+	ClubID       pgtype.UUID `json:"club_id"`
+	DepartmentID pgtype.UUID `json:"department_id"`
+	GrantedBy    pgtype.UUID `json:"granted_by"`
+}
+
+func (q *Queries) AssignAccountRole(ctx context.Context, arg AssignAccountRoleParams) (AccountClubRole, error) {
+	row := q.db.QueryRow(ctx, assignAccountRole,
+		arg.ID,
+		arg.AccountID,
+		arg.RoleID,
+		arg.ClubID,
+		arg.DepartmentID,
+		arg.GrantedBy,
+	)
+	var i AccountClubRole
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.RoleID,
+		&i.ClubID,
+		&i.DepartmentID,
+		&i.GrantedBy,
+		&i.CreatedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const getRoleByCode = `-- name: GetRoleByCode :one
+SELECT id, code, description, is_login_allowed
+FROM roles
+WHERE code = $1
+LIMIT 1
+`
+
+func (q *Queries) GetRoleByCode(ctx context.Context, code string) (Role, error) {
+	row := q.db.QueryRow(ctx, getRoleByCode, code)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Description,
+		&i.IsLoginAllowed,
+	)
+	return i, err
+}
+
 const listActiveAccountRoles = `-- name: ListActiveAccountRoles :many
 SELECT
     acr.id,
@@ -55,4 +125,27 @@ func (q *Queries) ListActiveAccountRoles(ctx context.Context, accountID uuid.UUI
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeAccountRole = `-- name: RevokeAccountRole :execrows
+UPDATE account_club_roles
+SET revoked_at = NOW()
+WHERE id = $1
+  AND account_id = $2
+  AND club_id = $3
+  AND revoked_at IS NULL
+`
+
+type RevokeAccountRoleParams struct {
+	ID        uuid.UUID   `json:"id"`
+	AccountID uuid.UUID   `json:"account_id"`
+	ClubID    pgtype.UUID `json:"club_id"`
+}
+
+func (q *Queries) RevokeAccountRole(ctx context.Context, arg RevokeAccountRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeAccountRole, arg.ID, arg.AccountID, arg.ClubID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

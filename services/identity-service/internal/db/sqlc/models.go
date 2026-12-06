@@ -12,13 +12,15 @@ import (
 )
 
 type Account struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	PasswordHash string    `json:"password_hash"`
-	FullName     string    `json:"full_name"`
-	Status       string    `json:"status"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID          `json:"id"`
+	Email               string             `json:"email"`
+	PasswordHash        string             `json:"password_hash"`
+	FullName            string             `json:"full_name"`
+	Status              string             `json:"status"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
+	FailedLoginAttempts int32              `json:"failed_login_attempts"`
+	LockedUntil         pgtype.Timestamptz `json:"locked_until"`
 }
 
 type AccountClubRole struct {
@@ -30,6 +32,28 @@ type AccountClubRole struct {
 	GrantedBy    pgtype.UUID        `json:"granted_by"`
 	CreatedAt    time.Time          `json:"created_at"`
 	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
+}
+
+type AccountSession struct {
+	ID            uuid.UUID          `json:"id"`
+	AccountID     uuid.UUID          `json:"account_id"`
+	TokenFamilyID uuid.UUID          `json:"token_family_id"`
+	UserAgent     string             `json:"user_agent"`
+	IpAddress     string             `json:"ip_address"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt     time.Time          `json:"created_at"`
+	LastSeenAt    time.Time          `json:"last_seen_at"`
+}
+
+type AuditLog struct {
+	ID             uuid.UUID   `json:"id"`
+	ClubID         pgtype.UUID `json:"club_id"`
+	ActorAccountID pgtype.UUID `json:"actor_account_id"`
+	Action         string      `json:"action"`
+	EntityType     string      `json:"entity_type"`
+	EntityID       pgtype.UUID `json:"entity_id"`
+	Metadata       []byte      `json:"metadata"`
+	CreatedAt      time.Time   `json:"created_at"`
 }
 
 type Permission struct {
@@ -50,9 +74,10 @@ type RefreshToken struct {
 }
 
 type Role struct {
-	ID          uuid.UUID `json:"id"`
-	Code        string    `json:"code"`
-	Description string    `json:"description"`
+	ID             uuid.UUID `json:"id"`
+	Code           string    `json:"code"`
+	Description    string    `json:"description"`
+	IsLoginAllowed bool      `json:"is_login_allowed"`
 }
 
 type RolePermission struct {

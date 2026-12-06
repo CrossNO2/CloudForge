@@ -7,9 +7,26 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const countSuperAdmins = `-- name: CountSuperAdmins :one
+SELECT COUNT(*)::bigint
+FROM account_club_roles acr
+INNER JOIN roles r ON r.id = acr.role_id
+WHERE r.code = 'SUPER_ADMIN'
+  AND acr.revoked_at IS NULL
+`
+
+func (q *Queries) CountSuperAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countSuperAdmins)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
 
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO accounts (
@@ -25,7 +42,7 @@ INSERT INTO accounts (
     $3,
     $4
 )
-RETURNING id, email, password_hash, full_name, status, created_at, updated_at
+RETURNING id, email, password_hash, full_name, status, created_at, updated_at, failed_login_attempts, locked_until
 `
 
 type CreateAccountParams struct {
@@ -53,12 +70,14 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.FailedLoginAttempts,
+		&i.LockedUntil,
 	)
 	return i, err
 }
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT id, email, password_hash, full_name, status, created_at, updated_at
+SELECT id, email, password_hash, full_name, status, created_at, updated_at, failed_login_attempts, locked_until
 FROM accounts
 WHERE LOWER(email) = LOWER(TRIM($1::text))
 LIMIT 1
@@ -75,12 +94,14 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (Account,
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.FailedLoginAttempts,
+		&i.LockedUntil,
 	)
 	return i, err
 }
 
 const getAccountByID = `-- name: GetAccountByID :one
-SELECT id, email, password_hash, full_name, status, created_at, updated_at
+SELECT id, email, password_hash, full_name, status, created_at, updated_at, failed_login_attempts, locked_until
 FROM accounts
 WHERE id = $1
 LIMIT 1
@@ -97,12 +118,14 @@ func (q *Queries) GetAccountByID(ctx context.Context, id uuid.UUID) (Account, er
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.FailedLoginAttempts,
+		&i.LockedUntil,
 	)
 	return i, err
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT id, code, description
+SELECT id, code, description, is_login_allowed
 FROM roles
 ORDER BY code ASC
 `
@@ -116,7 +139,12 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 	items := []Role{}
 	for rows.Next() {
 		var i Role
-		if err := rows.Scan(&i.ID, &i.Code, &i.Description); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Description,
+			&i.IsLoginAllowed,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -125,4 +153,49 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordFailedLogin = `-- name: RecordFailedLogin :one
+UPDATE accounts
+SET failed_login_attempts = failed_login_attempts + 1,
+    locked_until = CASE
+        WHEN failed_login_attempts + 1 >= $1::int THEN $2::timestamptz
+        ELSE locked_until
+    END,
+    updated_at = NOW()
+WHERE id = $3
+RETURNING id, failed_login_attempts, locked_until
+`
+
+type RecordFailedLoginParams struct {
+	MaxAttempts int32     `json:"max_attempts"`
+	LockUntil   time.Time `json:"lock_until"`
+	ID          uuid.UUID `json:"id"`
+}
+
+type RecordFailedLoginRow struct {
+	ID                  uuid.UUID          `json:"id"`
+	FailedLoginAttempts int32              `json:"failed_login_attempts"`
+	LockedUntil         pgtype.Timestamptz `json:"locked_until"`
+}
+
+func (q *Queries) RecordFailedLogin(ctx context.Context, arg RecordFailedLoginParams) (RecordFailedLoginRow, error) {
+	row := q.db.QueryRow(ctx, recordFailedLogin, arg.MaxAttempts, arg.LockUntil, arg.ID)
+	var i RecordFailedLoginRow
+	err := row.Scan(&i.ID, &i.FailedLoginAttempts, &i.LockedUntil)
+	return i, err
+}
+
+const resetFailedLogin = `-- name: ResetFailedLogin :exec
+UPDATE accounts
+SET failed_login_attempts = 0,
+    locked_until = NULL,
+    updated_at = NOW()
+WHERE id = $1
+  AND (failed_login_attempts <> 0 OR locked_until IS NOT NULL)
+`
+
+func (q *Queries) ResetFailedLogin(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, resetFailedLogin, id)
+	return err
 }
