@@ -23,12 +23,13 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M1` | Architecture & Database Foundation (v3.0 Alignment) | Phase 1 | Foundation | `M0` | `ACCEPTED` | v3.0 aligned on `docs` / `main` |
 | `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | `9804a87` on `backend` / `main` |
 | `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `ACCEPTED` | merged to `backend` / `main` |
-| `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `NOT_STARTED` | — |
+| `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `ACCEPTED` | `f4a0c3d` on `backend` |
 | `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
-| `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `NOT_STARTED` | — |
+| `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `NOT_STARTED` | — |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `NOT_STARTED` | — |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `NOT_STARTED` | — |
+| `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `NOT_STARTED` | — |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
@@ -37,8 +38,8 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M15` | AI Infrastructure & MLOps Foundation (Python) | Phase 14 | Future | `M14` | `NOT_STARTED` | — |
 
 ### Real-World Stakeholder Releases (**CLB Vẽ — HAU**)
-- **Release 1 (Initial Usable Admin MVP)**: `M2` (Admin Auth & RBAC) + `M3` (Member CRUD/Search/History) + `M4` (Excel/CSV Sync) + `M6` (Departments & Assignments).
-- **Release 2 (Full Operations)**: `M5` (Google Sheets Sync) + `M7` (Events) + `M8` (Admin-Managed Attendance) + `M9` (Dashboard & Audit Log).
+- **Release 1 (Initial Usable Admin Backend MVP)**: `M2` (Admin Auth & RBAC) + `M3` (Member CRUD/Search/History) + `M4` (Excel/CSV Sync) + `M6` (Departments & Assignments) — `ACCEPTED`.
+- **Release 2 (Full Operations & Admin Web UI)**: `M7` (Events) + `M8` (Admin-Managed Attendance) + `M9` (Dashboard & Audit Log) + `FE1` (Next.js Admin Web Application per [ADR-0003](../adr/0003-nextjs-admin-frontend.md)), plus `M5` (Google Sheets Sync).
 
 ---
 
@@ -78,7 +79,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M4 — Spreadsheet File Synchronization (Excel / CSV)
 - **Objective**: Stage A (Excel `.xlsx`/CSV parsing, column mapping, validation, duplicate detection, preview, confirmed batch import) and Stage B (external record mapping, new/updated/unchanged/conflict detection, conflict resolution, non-destructive deletion marking, sync history) inside `member-service`.
-- **Dependencies**: `M3`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`fa9349f` — migration `000002_spreadsheet_sync`, `sqlc`, DB tests) and Slice 2 (`31c4e66` — `.csv`/`.xlsx` parser with `excelize`, `PENDING` preview → `Idempotency-Key` confirm/cancel, conflict resolution, `missing_from_source`, audit logs, E2E `-race` tests) merged into `backend` (`f4a0c3d`).
+- **Dependencies**: `M3`. | **Status**: `ACCEPTED`
 
 ### M5 — Google Sheets Integration
 - **Objective**: Stage C integration with Google Sheets API (approved OAuth / Service Account method per stakeholder setup), manual & scheduled sync, rate-limit handling, and sync status tracking.
@@ -86,7 +89,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M6 — Organization Management MVP
 - **Objective**: Clubs, departments, position catalog (`CLUB` and `DEPARTMENT` scopes), single-active-department constraint, concurrent appointments, transfer/appointment history, and department-scoped authorization.
-- **Dependencies**: `M3`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`c67d6c5` — `organization_db`, migration `000001_init_organization`, `sqlc`, health probes, DB constraint tests) and Slice 2 (`8eeedc4` — HS256 JWT + scoped RBAC, clubs/departments/positions API, atomic department transfers, `member-service` read-projection hook, concurrent position appointments/revocations, `audit_logs`, E2E `-race` tests) merged into `backend` (`56cfdd4`).
+- **Dependencies**: `M3`. | **Status**: `ACCEPTED`
 
 ### M7 — Event Management MVP
 - **Objective**: Event lifecycle (`DRAFT`, `PUBLISHED`, `CANCELLED`, `COMPLETED`), `event_categories`, `event_status_history`, admin-managed `event_participants`, concurrency-safe capacity checks, duplicate prevention, and idempotency.
@@ -99,6 +104,10 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 ### M9 — Management Dashboard & Audit Log
 - **Objective**: Real PostgreSQL-backed club/department/cohort/event/attendance statistics endpoints and queryable operational `audit_logs` across critical administrative actions.
 - **Dependencies**: `M2`–`M8`. | **Status**: `NOT_STARTED`
+
+### FE1 — Next.js Admin Web Application MVP (`apps/web`)
+- **Objective**: Build the admin-only Next.js App Router web application (TypeScript, Tailwind CSS, `shadcn/ui`, React Hook Form + Zod, OpenAPI-typed client, TanStack Query, Playwright E2E) covering all 9 admin UI modules defined in [ADR-0003](../adr/0003-nextjs-admin-frontend.md): Authentication, Dashboard, Member Management, Spreadsheet Import & Sync, Organization Management, Event Management, Attendance Management, Audit & Reports, and Account & Permission Management.
+- **Dependencies**: `M2`–`M9`. | **Status**: `NOT_STARTED`
 
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
