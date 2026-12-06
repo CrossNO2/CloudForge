@@ -22,21 +22,30 @@ apply_migrations() {
   psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -v ON_ERROR_STOP=1 -c \
     "CREATE TABLE IF NOT EXISTS schema_migrations (version BIGINT NOT NULL PRIMARY KEY, dirty BOOLEAN NOT NULL DEFAULT FALSE);" >/dev/null
 
+  dirty_count="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -Atc \
+    "SELECT COUNT(*) FROM schema_migrations WHERE dirty = TRUE;")"
+  if [ "$dirty_count" -gt 0 ]; then
+    echo "[$db] ERROR: dirty migration state detected in schema_migrations" >&2
+    exit 1
+  fi
+
+  current_ver="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -Atc \
+    "SELECT COALESCE(MAX(version), 0) FROM schema_migrations;")"
+
   for file in "$dir"/*.up.sql; do
     [ -e "$file" ] || continue
     base="$(basename "$file")"
     ver="$(echo "$base" | sed -E 's/^0*([0-9]+)_.*/\1/')"
-    already="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -Atc \
-      "SELECT COUNT(*) FROM schema_migrations WHERE version = ${ver} AND dirty = FALSE;")"
-    if [ "$already" -gt 0 ]; then
-      echo "[$db] Skipping already-applied migration $base"
+    if [ "$ver" -le "$current_ver" ]; then
+      echo "[$db] Skipping already-applied migration $base (current version: $current_ver)"
       continue
     fi
 
     echo "[$db] Applying migration $base"
     psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -v ON_ERROR_STOP=1 -f "$file"
     psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -v ON_ERROR_STOP=1 -c \
-      "INSERT INTO schema_migrations (version, dirty) VALUES (${ver}, FALSE) ON CONFLICT (version) DO UPDATE SET dirty = FALSE;" >/dev/null
+      "BEGIN; DELETE FROM schema_migrations; INSERT INTO schema_migrations (version, dirty) VALUES (${ver}, FALSE); COMMIT;" >/dev/null
+    current_ver="$ver"
   done
 }
 
