@@ -1,100 +1,105 @@
-# ClubHub — Product Requirements Document (PRD)
+# ClubHub — Product Requirements Document (PRD v3.0)
 
-- **Document Version**: 1.0
+- **Document Version**: 3.0 — Real-World Club Management Edition
 - **Product**: ClubHub (hosted & operated on CloudForge)
-- **Status**: Draft (M1A System Design)
+- **Initial Stakeholder**: CLB Vẽ — HAU
+- **Status**: Draft (`M1` v3.0 Alignment)
 
 ---
 
-## 1. Vision & Problem Statement
+## 1. Product Vision & Philosophy
 
-University student clubs frequently rely on fragmented spreadsheets, chat groups, and paper attendance sheets to manage operations. This causes:
-- Scattered and inconsistent member records across cohorts.
-- Lost historical tracking of member status changes, department transfers, and leadership appointments.
-- Manual event registrations with no concurrency protection against capacity overselling.
-- Error-prone or easily forged manual attendance tracking.
-- Lack of structured operational data for club governance.
+### 1.1 What Is ClubHub?
+ClubHub is an **internal management platform** built for the executive board and department leaders of a university club to replace scattered Excel files, Google Sheets, and manual records with a centralized, reliable system.
 
-**ClubHub** solves these problems with a multi-club-ready, cloud-native backend platform engineered on **CloudForge** for high concurrency, strict data integrity, and production reliability.
+### 1.2 Admin-First Philosophy (Not a Social Network)
+ClubHub is **not** a member-facing social network or self-service portal. **Club managers operate the system; club members are managed entities.**
+
+Therefore, in MVP:
+- Ordinary members are **not** required to register accounts or create passwords.
+- There is **no Member Portal** and no member self-service profile editing.
+- There is **no member mobile app** and **no QR self-check-in** in MVP.
+- All authentication and administrative workflows focus on managers' operational needs.
 
 ---
 
-## 2. Target Personas & System Roles
+## 2. System Users & Authorization
 
-| Role | Scope | Primary Responsibilities |
+### 2.1 System Roles (Login Accounts in MVP)
+Only authorized administrative users hold login accounts in MVP:
+
+| Role | Scope | Responsibilities |
 |---|---|---|
-| `SUPER_ADMIN` | Platform-wide | Manages clubs, platform-level configuration, and cross-club administrative onboarding. |
-| `CLUB_ADMIN` | Single Club | Full administrative control over all data, roles, members, organization structure, events, and attendance within their assigned club. |
-| `BOARD_MEMBER` | Single Club | Club executive board member managing club-wide members, appointments, events, and attendance sessions. |
-| `DEPARTMENT_LEADER` | Single Club + Assigned Department | Manages members and operational workflows scoped to their assigned department(s). |
-| `MEMBER` | Single Club (Self) | Views own profile/history, browses published events, registers/cancels event participation, checks in via QR. |
-| `APPLICANT` | Public / Applicant | Registers an account and views public club information or public events (future recruitment flows). |
+| `SUPER_ADMIN` | Platform-wide | Manages clubs, platform configuration, and initial `CLUB_ADMIN` onboarding. |
+| `CLUB_ADMIN` | Single Club | Full administrative control over members, syncs, organization structure, events, attendance, reports, and club-level admin roles. |
+| `BOARD_MEMBER` | Single Club | Club executive board member managing operational modules according to granted permissions. |
+| `DEPARTMENT_LEADER` | Single Club + Assigned Department(s) | Views and updates members within assigned department(s), manages department events, and records attendance when permitted. |
 
-> **Critical Rule**: System `Role` (authorization) is strictly decoupled from organizational `Position` (e.g., *Head of Technical Department*). Holding a `Position` never implicitly grants a `Role`.
+> **MVP Exclusion**: `MEMBER` and `APPLICANT` do **not** have login accounts in MVP.
+
+### 2.2 Authorization Model & Decoupled Identity
+- **RBAC + Data Scope**: RBAC defines *which actions* a user can perform; Data Scope (`club_id`, optional `department_id`) defines *which records* they can access. Enforced strictly on the backend for every request.
+- **Account ≠ Member**: `Account` is a system user; `Member` is a club member record. A `Member` does not have an `Account` by default. Optional linking can be added later without redesigning schemas.
+- **Role ≠ Position**: Organizational titles (`Position`, e.g., *Trưởng ban Chuyên môn*) never implicitly grant system permissions (`Role`).
 
 ---
 
-## 3. Functional Requirements (MVP Scope)
+## 3. Core Product Modules
 
-### Module 1 — Identity & Authorization (`identity-service`)
-- **FR-1.1 Account Registration & Login**: Users can register with email and password (Argon2id/bcrypt hash) and authenticate to receive a short-lived **JWT Access Token** and a **Refresh Token**.
-- **FR-1.2 Refresh Token Rotation & Revocation**: Refreshing exchanges a valid refresh token for a new pair and invalidates the previous token. Reuse of a revoked refresh token revokes the active token family/session.
-- **FR-1.3 Logout & Session Revocation**: Users and administrators can revoke active refresh sessions.
-- **FR-1.4 Scoped RBAC**: Assign and revoke roles per `(account_id, club_id, optional department_id)`.
-- **FR-1.5 Backend Enforcement**: All APIs authenticate JWTs and enforce role + `club_id` + `department_id` scope at the backend. Client-supplied `club_id` or role claims are never trusted blindly.
+### Module 1 — Identity & Access Management (`identity-service`)
+- **FR-1.1 Admin Login / Logout & Token Lifecycle**: Authenticate authorized accounts with bcrypt/Argon2id password verification, short-lived JWT access tokens, and rotating opaque refresh tokens (SHA-256 hashed in DB, family revocation on reuse).
+- **FR-1.2 Admin-Managed Account Creation**: Authorized admins (`SUPER_ADMIN` / `CLUB_ADMIN`) provision and manage administrative accounts (plus controlled initial `SUPER_ADMIN` bootstrap). Public self-registration is disabled in MVP.
+- **FR-1.3 Scoped RBAC**: Manage role and permission bindings scoped to `(account_id, club_id, optional department_id)`.
+- **FR-1.4 Security Controls**: Failed-login rate limiting / temporary lockout, zero plaintext passwords, zero sensitive tokens in responses/logs, and audit logging for logins, account creation, and role changes.
 
 ### Module 2 — Member Management (`member-service`)
-- **FR-2.1 Member Profiles**: Store `member_code`, full name, email, optional phone number, minimal academic info, `university_cohort`, `club_cohort`, join date, and optional linked `account_id`.
-- **FR-2.2 Lifecycle Management (No Hard Delete)**: Support lifecycle statuses: `ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`. Members are never hard-deleted when leaving a club.
-- **FR-2.3 Independent Cohorts**: Track `University Cohort` (e.g., `K2024`) and `Club Cohort` (e.g., `Club K2026`) independently; organizational transfers do not mutate either cohort.
-- **FR-2.4 Status History**: Record every status change with timestamp, actor, previous status, new status, and reason.
-- **FR-2.5 Search, Filtering & Pagination**: Query members within a club by status, university cohort, club cohort, name, or member code using bounded pagination.
+- **FR-2.1 Flexible Member Profiles**: Support `member_code`, `full_name`, `date_of_birth` (optional), `email`, `phone`, `gender` (optional), `hometown` (optional), `university_cohort`, `club_cohort`, `status`, `joined_at`, and current department reference. Only collect fields actually required by the club.
+- **FR-2.2 Lifecycle Management (No Hard Delete)**: Statuses `ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`. Members with history are never hard-deleted.
+- **FR-2.3 Independent Cohorts**: `University Cohort` and `Club Cohort` evolve independently and remain unchanged across department transfers.
+- **FR-2.4 Search, Filtering, Pagination & History**: Full club/department-scoped search, filter, bounded pagination, and chronological `member_status_history`.
 
-### Module 3 — Organization Management (`organization-service`)
-- **FR-3.1 Clubs & Departments**: Manage clubs and club departments with unique codes per club.
-- **FR-3.2 Position Catalog**: Define organizational positions categorized by scope (`CLUB` or `DEPARTMENT`).
-- **FR-3.3 Single Active Department Rule**: A member can belong to **at most one active department** in a club at any point in time. Transfers close the previous assignment (`ended_at`) and open the new one atomically.
-- **FR-3.4 Simultaneous Appointments**: A member can simultaneously hold a `CLUB`-level position (e.g., *Club Secretary*, `department_id = NULL`) and a `DEPARTMENT`-level position (e.g., *Department Head*, `department_id != NULL`).
-- **FR-3.5 Organizational History**: Preserve complete time-bounded history (`started_at`, `ended_at`) for all department transfers and position appointments.
+### Module 3 — Spreadsheet Synchronization (`member-service` sync module)
+- **FR-3.1 Supported Sources**:
+  - Stage A/B (`M4`): Excel (`.xlsx`) and CSV uploads.
+  - Stage C (`M5`): Google Sheets API (manual or scheduled sync using the approved Google Workspace auth method).
+- **FR-3.2 Synchronization Workflow**: Select source → upload/connect sheet → map columns to ClubHub fields → validate & classify records (`NEW`, `UPDATED`, `UNCHANGED`, `DUPLICATE`, `CONFLICT`, `INVALID`, `ARCHIVED`) → **preview** changes → manager **confirms** → execute batch sync → record sync run history.
+- **FR-3.3 Record Matching & Conflict Resolution**: Never match solely on `full_name` or auto-merge on email alone. Prioritize stable `member_code` and stored `external_record_id`. When source data conflicts with ClubHub edits, surface field-level conflicts (`sync_conflicts`) for manager resolution—never silently overwrite.
+- **FR-3.4 Non-Destructive Deletion Policy**: Rows removed from external spreadsheets are **never auto-deleted** in ClubHub; they are flagged as missing from source for manager review.
+- **FR-3.5 Sync History**: Track actor, source, `started_at`/`finished_at`, counts (read, created, updated, unchanged, errored, conflicted), and run status (`PENDING`, `PROCESSING`, `COMPLETED`, `COMPLETED_WITH_ERRORS`, `FAILED`, `CANCELLED`).
 
-### Module 4 — Event Management (`event-service`)
-- **FR-4.1 Event Lifecycle**: Manage events through `DRAFT` → `PUBLISHED` → `COMPLETED` (or `CANCELLED`) with `capacity`, `registered_count`, start/end times, and visibility controls.
-- **FR-4.2 Concurrent-Safe Registration**: Members can register for `PUBLISHED` events within capacity. Concurrent registration requests must **never** exceed `capacity` (zero overselling).
-- **FR-4.3 Registration Cancellation**: Members can cancel active registrations, atomically decrementing `registered_count` and preserving registration history.
-- **FR-4.4 Request Idempotency vs. Business Uniqueness**:
-  - Retrying the same request with the same `Idempotency-Key` returns the original outcome without duplicate side effects.
-  - A member cannot hold multiple active registrations for the same event regardless of `Idempotency-Key`.
-- **FR-4.5 Registration Listing**: Authorized staff can list registrations with filtering and pagination.
+### Module 4 — Organization Management (`organization-service`)
+- **FR-4.1 Departments & Positions**: Manage departments and position catalog (`CLUB` vs `DEPARTMENT` scope).
+- **FR-4.2 Single Active Department Rule**: A member belongs to at most one active department per club at any time, protected by database partial unique index.
+- **FR-4.3 Simultaneous Appointments & History**: Members may hold both a `CLUB` position and a `DEPARTMENT` position simultaneously; all transfers and appointments preserve full history.
 
-### Module 5 — Attendance Management (`attendance-service`)
-- **FR-5.1 Multi-Session Events**: An event may define multiple attendance sessions (e.g., Morning Check-in, Morning Check-out, Afternoon Check-in), each with session type, time window, and status (`SCHEDULED`, `OPEN`, `CLOSED`).
-- **FR-5.2 Dynamic QR Token Lifecycle**: When an authorized manager opens a session, the backend generates a signed/opaque expiring QR token containing **zero PII**. Managers can rotate or revoke tokens at any time.
-- **FR-5.3 QR Check-In Validation**: Validate that the token is active, unexpired, unrevoked, belongs to an `OPEN` session within its valid window, and matches an eligible member.
-- **FR-5.4 Duplicate & Replay Prevention**: Enforce uniqueness on `(session_id, member_id)` at the database level so concurrent scans or replay attempts cannot produce duplicate attendance records.
-- **FR-5.5 Manual Attendance Fallback**: Authorized managers can record manual attendance with an audit reason when QR scanning is unavailable.
-- **FR-5.6 Realistic Guarantee Boundary**: QR check-in proves the request satisfied backend token, session, and identity checks; it does not physically verify in-person presence.
+### Module 5 — Event Management (`event-service`)
+- **FR-5.1 Lifecycle & Categories**: Manage events (`DRAFT`, `PUBLISHED`, `CANCELLED`, `COMPLETED`), `event_categories`, and `event_status_history`.
+- **FR-5.2 Admin-Managed Participation**: Authorized managers add/remove `event_participants` (without requiring member accounts), enforcing `capacity` limits, duplicate prevention, database transactions, concurrency safety, and request idempotency.
 
----
+### Module 6 — Admin-Managed Attendance (`attendance-service`)
+- **FR-6.1 Multi-Session Events**: Events can have multiple attendance sessions (e.g., Morning, Afternoon, Workshop).
+- **FR-6.2 Direct Manager Recording**: Authorized managers search/list members and record attendance individually, in bulk, or via participant import (`PRESENT`, `ABSENT`, `EXCUSED`), capturing actor and timestamp.
+- **FR-6.3 Duplicate Prevention & Audit Trail**: Enforce unique `(session_id, member_id)` per session and record every subsequent status correction in `attendance_change_history` and `audit_logs`.
 
-## 4. Non-Functional Requirements (NFRs)
+### Module 7 — Management Dashboard & Reports (`M9`)
+- **FR-7.1 Real Operational Metrics**: Total members, active members, breakdown by department and cohort, event counts, participation rates, and attendance summaries queried from live PostgreSQL data (no mock numbers after deployment).
 
-| Category | Requirement |
-|---|---|
-| **Multi-Club Isolation** | Every club-scoped query must filter by verified `club_id`; cross-club access returns `403 Forbidden` or `404 Not Found`. |
-| **Data Consistency** | Critical invariants (`capacity`, unique registration, unique `(session_id, member_id)`, single active department, position scope) enforced via PostgreSQL transactions and constraints. |
-| **Concurrency** | Zero overselling and zero duplicate attendance under parallel bursts (verified via Go `-race` tests and `k6` load scenarios). |
-| **Observability** | Structured JSON logs (`slog`) with `request_id`/`correlation_id` propagation, PII/token redaction, Prometheus metrics, and OpenTelemetry traces. |
-| **Security** | Least privilege, Argon2id/bcrypt password hashing, short-lived JWTs, hashed refresh & QR tokens in DB, strict input validation, zero secrets in Git. |
-| **Availability & Latency** | Target p95 API latency < 150ms under normal club load; `/healthz` and `/readyz` probes with graceful shutdown on `SIGINT`/`SIGTERM`. |
-| **Data Minimization** | Collect only necessary personal information; never embed PII inside QR tokens or logs. |
+### Module 8 — Audit Log (`M9`, security events from `M2`)
+- **FR-8.1 Critical Action Auditing**: Record actor, action, `entity_type`, `entity_id`, timestamp, and sanitized change metadata for logins, admin account creation, role/permission changes, member CRUD, sync runs, department transfers, position appointments, event updates, and attendance edits. Never log passwords, tokens, or unnecessary PII.
 
 ---
 
-## 5. Out of Scope for MVP (Deferred to `M13`)
+## 4. Release Phasing & Stakeholder Validation
 
-- Recruitment pipeline (applications, interview rounds, scoring).
-- Notification Service (email / push / in-app notifications).
-- Activity & Contribution point scoring.
-- Analytics & BI Dashboards.
-- Dedicated Audit Service.
-- Python MLOps workloads (attendance forecasting, engagement analysis).
+- **Release 1 (Initial Real-World MVP for CLB Vẽ — HAU)**: Admin login + RBAC (`M2`), Member list/CRUD/search/filter (`M3`), Excel/CSV import & sync (`M4`), Department management & assignments (`M6`).
+- **Release 2 (Full Operations)**: Google Sheets sync (`M5`), Events (`M7`), Admin-managed Attendance (`M8`), Dashboard & Audit Log (`M9`).
+- **Stakeholder Validation Gate**: Before production use with CLB Vẽ — HAU, confirm actual workflow, real spreadsheet columns, required personal fields, organizational structure, admin access list, retention expectations, and backup/restore procedures.
+
+---
+
+## 5. Non-Functional Requirements & Privacy
+
+- **Multi-Club Isolation & Security**: Backend `club_id`/`department_id` enforcement, least-privilege IAM/DB credentials, encrypted transport/storage, and strict PII minimization.
+- **Privacy in Development**: Never commit real member data to GitHub or pass real PII into unauthorized AI environments; use synthetic or anonymized datasets for dev and testing.
+- **Concurrency & Data Integrity**: Transactional safety and PostgreSQL constraints prevent overselling, duplicate attendance, dual active departments, and silent sync overwrites.
+- **Observability & Reliability**: Structured logs (`slog` with PII/token redaction), `/healthz` + `/readyz`, OpenTelemetry, Prometheus/Grafana, `k6` load testing, and tested backups.

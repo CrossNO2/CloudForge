@@ -1,25 +1,28 @@
 # CloudForge × ClubHub
 
-A cloud-native distributed university club management system built incrementally in **Go** and **PostgreSQL**, deployed and operated on **AWS** with **Terraform**, **Docker**, **GitHub Actions**, and full-stack **Observability & Production Engineering** practices.
+A cloud-native distributed university club management platform (**v3.0 — Real-World Club Management Edition**) built incrementally in **Go** and **PostgreSQL**, deployed and operated on **AWS** with **Terraform**, **Docker**, **GitHub Actions**, and full-stack **Observability & Production Engineering** practices.
+
+Initial stakeholder: **CLB Vẽ — HAU**.
 
 ## Project Pillars
 
-1. **ClubHub (The Product)** — Multi-club university club management platform covering five core bounded contexts:
-   - **Identity Service**: Accounts, authentication (JWT + Refresh Tokens), token revocation, RBAC, and club/department authorization scopes.
-   - **Member Service**: Member profiles, lifecycle states (`Active`, `Suspended`, `On Leave`, `Alumni`, `Inactive`, `Rejoined`), independent `University Cohort` and `Club Cohort`, and status history.
-   - **Organization Service**: Clubs, departments, position catalog, department transfers, and appointments with full historical tracking.
-   - **Event Service**: Event lifecycle (`Draft`, `Published`, `Cancelled`, `Completed`), concurrency-safe registrations, capacity enforcement, and request idempotency.
-   - **Attendance Service**: Multi-session QR attendance, expiring/rotatable QR tokens without PII, replay protection, and duplicate check-in prevention.
+1. **ClubHub (The Product)** — An **admin-first internal club management platform** built for executive boards and department leaders (replacing fragmented Excel/Google Sheets). Ordinary members are managed entities and do not require login accounts or a Member Portal in MVP.
+   - **Identity & Access Management**: Admin-only accounts (`SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`), JWT + rotating refresh tokens, login failure rate limiting, club/department authorization scopes, and security audit logging.
+   - **Member Management & Spreadsheet Synchronization**: Member profiles, lifecycle states (`ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`), independent `University Cohort` and `Club Cohort`, status history, plus structured **Excel/CSV** and **Google Sheets** synchronization (mapping, validation, preview, conflict resolution, and non-destructive deletion policy).
+   - **Organization Management**: Clubs, departments, position catalog, single-active-department constraint, simultaneous club + department positions, and full appointment/transfer history.
+   - **Event Management**: Event lifecycle (`DRAFT`, `PUBLISHED`, `CANCELLED`, `COMPLETED`), categories, status history, admin-managed `event_participants`, capacity protection, concurrency safety, and idempotency.
+   - **Admin-Managed Attendance**: Multi-session attendance recorded directly by authorized managers (single, bulk, or import), statuses (`PRESENT`, `ABSENT`, `EXCUSED`), and full correction audit trail.
+   - **Management Dashboard & Audit Log**: Real database-backed club/department/event/attendance metrics and immutable operational audit trails.
 
-2. **CloudForge (The Engineering Platform)** — Cloud infrastructure, CI/CD automation, observability, performance engineering, chaos/fault labs, incident runbooks, FinOps, and future MLOps workloads.
+2. **CloudForge (The Engineering Platform)** — Containerized local dev, AWS cloud foundation, CI/CD automation, Terraform IaC, OpenTelemetry/Prometheus/Grafana observability, `k6`/`pprof` performance testing, SRE fault labs, runbooks, FinOps, and future Python MLOps (`M15`).
 
 ## Architecture Principles
 
-- **Incremental Microservices**: Services are introduced phase by phase along clear domain boundaries—never pre-created as empty directories.
-- **Strict Database Ownership**: Each service owns its own database/schema and credentials. Cross-service database queries are forbidden.
-- **Multi-Club Isolation**: Every club-scoped entity carries `club_id`, enforced and validated at the backend from verified auth context—never trusted from client payloads.
-- **Role ≠ Position**: Organizational positions (`Position`) do not automatically grant system access permissions (`Role`).
-- **Synchronous First, Async When Justified**: REST/JSON over HTTP initially; AWS SQS + Dead Letter Queues + Outbox/Inbox patterns introduced when asynchronous reliability is required.
+- **Account ≠ Member**: Login accounts are solely for authorized managers in MVP; club members exist independently in `member_db`.
+- **Incremental Microservices**: Services (`identity`, `member`, `organization`, `event`, `attendance`, and future `audit` extraction if justified) are created phase by phase along domain boundaries. Spreadsheet Sync starts as a bounded module inside `member-service`.
+- **Strict Database Ownership**: Each service owns its PostgreSQL database/schema and credentials; cross-service database queries are forbidden.
+- **Multi-Club Isolation**: Every club-scoped entity carries `club_id`, enforced on the backend from verified auth context—never trusted from client payloads.
+- **Role ≠ Position**: Organizational positions (`Position`) never implicitly grant system access (`Role`).
 
 ## Technology Stack
 
@@ -36,11 +39,17 @@ A cloud-native distributed university club management system built incrementally
 
 ## Project Documentation
 
-- [Milestone Tracker](docs/project/MILESTONES.md) — Unified delivery & learning roadmap (`M0`–`M13`).
-- [Engineering Conventions](docs/architecture/CONVENTIONS.md) — Git workflow, API/error response format, logging, and Go standards.
-- [ADR-0001: Architecture & Tech Stack](docs/adr/0001-architecture-and-tech-stack.md) — Core architectural choices, alternatives, and trade-offs.
-- [ADR Template](docs/adr/0000-template.md) — Standard format for recording future architecture decisions.
+- [Milestone Tracker (`M0`–`M15`)](docs/project/MILESTONES.md) — Unified delivery, Release 1/2, and learning roadmap.
+- [Product Requirements Document (PRD v3.0)](docs/product/PRD.md) — Product scope, sync workflow, and stakeholder validation.
+- [Domain Model](docs/architecture/DOMAIN_MODEL.md) — Bounded contexts, state machines, and domain invariants.
+- [Service Boundaries](docs/architecture/SERVICE_BOUNDARIES.md) — Service ownership and sequence diagrams.
+- [Database ERD](docs/database/ERD.md) — PostgreSQL schemas, constraints, and indexes.
+- [Authorization Matrix](docs/architecture/AUTHORIZATION_MATRIX.md) — Admin RBAC + club/department data scopes.
+- [Core API Contracts](docs/api-contracts/CORE_API_CONTRACTS.md) — REST API v1 specification.
+- [Engineering Conventions](docs/architecture/CONVENTIONS.md) — Git workflow, error envelope, logging, and Go standards.
+- [ADR-0001: Architecture & Tech Stack](docs/adr/0001-architecture-and-tech-stack.md)
+- [ADR-0002: Pivot to v3.0 Admin-First Real-World Edition](docs/adr/0002-v3-admin-first-pivot.md)
 
 ## Project Philosophy
 
-> *Build it. Measure it. Break it safely. Understand it. Fix it. Verify it. Prevent it. Operate it reliably.*
+> *Build a real product. Learn through real engineering decisions. Validate with real users. Use AI without surrendering engineering judgment.*

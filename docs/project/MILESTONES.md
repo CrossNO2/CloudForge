@@ -1,6 +1,6 @@
-# CloudForge × ClubHub — Milestone Tracker
+# CloudForge × ClubHub — Milestone Tracker (v3.0)
 
-This document reconciles the **Master Project Roadmap v2.0**, **Production Engineering & Reliability Script v1.0**, and **Master Agent Instruction v1.0** into a single unified delivery and learning tracker (`M0`–`M13`).
+This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-World Club Management Edition)** and defines unique milestones **`M0`–`M15`**.
 
 ## Status Legend
 
@@ -15,120 +15,110 @@ This document reconciles the **Master Project Roadmap v2.0**, **Production Engin
 
 ---
 
-## Roadmap Overview
+## Roadmap Overview (`M0`–`M15`)
 
-| ID | Milestone | Dependencies | Status | Git Commit |
-|---|---|---|---|---|
-| `M0` | Repository & Engineering Foundation | None | `ACCEPTED` | `13d574e` |
-| `M1` | System Design, Database Foundation & Go Foundation | `M0` | `IN_PROGRESS` | — |
-| `M2` | Identity Service MVP | `M1` | `NOT_STARTED` | — |
-| `M3` | Member Service MVP | `M2` | `NOT_STARTED` | — |
-| `M4` | Organization Service MVP | `M3` | `NOT_STARTED` | — |
-| `M5` | Event Service MVP | `M4` | `NOT_STARTED` | — |
-| `M6` | Attendance Service MVP | `M5` | `NOT_STARTED` | — |
-| `M7` | Service Integration & Asynchronous Messaging | `M6` | `NOT_STARTED` | — |
-| `M8` | Local Development Environment (Docker Compose) | `M7` | `NOT_STARTED` | — |
-| `M9` | AWS Cloud Foundation | `M8` | `NOT_STARTED` | — |
-| `M10` | CI/CD Pipelines & Terraform IaC | `M9` | `NOT_STARTED` | — |
-| `M11` | Observability, Performance & Load Testing (`k6` / `pprof`) | `M10` | `NOT_STARTED` | — |
-| `M12` | Production Reliability, SRE Labs, Security Ops, FinOps & PRR | `M11` | `NOT_STARTED` | — |
-| `M13` | Future Product Expansion & MLOps (Python) | `M12` | `NOT_STARTED` | — |
+| ID | Milestone | Phase | Release Target | Dependencies | Status | Git Commit |
+|---|---|---|---|---|---|---|
+| `M0` | Product Discovery & Repository Foundation | Phase 0 | Foundation | None | `ACCEPTED` | `13d574e` |
+| `M1` | Architecture & Database Foundation (v3.0 Alignment) | Phase 1 | Foundation | `M0` | `ACCEPTED` | v3.0 aligned on `docs` / `main` |
+| `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `IN_PROGRESS` | `f0e2968` (local WIP on `feature/identity-service`) |
+| `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `NOT_STARTED` | — |
+| `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `NOT_STARTED` | — |
+| `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
+| `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `NOT_STARTED` | — |
+| `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `NOT_STARTED` | — |
+| `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `NOT_STARTED` | — |
+| `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `NOT_STARTED` | — |
+| `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
+| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
+| `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
+| `M13` | Observability Foundation (OTel, Prometheus, Grafana) | Phase 12 | Operations | `M12` | `NOT_STARTED` | — |
+| `M14` | Production Engineering, SRE Labs, Security Ops, FinOps & PRR | Phase 13 | Operations | `M13` | `NOT_STARTED` | — |
+| `M15` | AI Infrastructure & MLOps Foundation (Python) | Phase 14 | Future | `M14` | `NOT_STARTED` | — |
+
+### Real-World Stakeholder Releases (**CLB Vẽ — HAU**)
+- **Release 1 (Initial Usable Admin MVP)**: `M2` (Admin Auth & RBAC) + `M3` (Member CRUD/Search/History) + `M4` (Excel/CSV Sync) + `M6` (Departments & Assignments).
+- **Release 2 (Full Operations)**: `M5` (Google Sheets Sync) + `M7` (Events) + `M8` (Admin-Managed Attendance) + `M9` (Dashboard & Audit Log).
 
 ---
 
-## Milestone Details
+## Active & Upcoming Milestone Details
 
-### M0 — Repository & Engineering Foundation
-- **Objective**: Establish a clean Git repository connected to GitHub, store foundational engineering conventions and ADR templates, and initialize the milestone tracker without creating empty placeholder service directories.
-- **Scope**:
-  - Initialize Git repository on `main` branch and link `origin` (`https://github.com/CrossNO2/CloudForge.git`).
-  - Create `.gitignore`, `.env.example`, and root `README.md`.
-  - Create `docs/project/MILESTONES.md`, `docs/architecture/CONVENTIONS.md`, `docs/adr/0000-template.md`, and `docs/adr/0001-architecture-and-tech-stack.md`.
-- **Dependencies**: None.
-- **Acceptance Criteria**:
-  - Repository structure contains only files required for M0 (no empty service directories).
-  - `.gitignore` blocks `.env`, secret keys, Terraform state, and build artifacts.
-  - Engineering conventions and initial architectural decisions are documented and understood.
-  - Project Owner approves the initial commit and push to `main`.
+### M0 — Product Discovery & Repository Foundation
+- **Objective**: Establish the clean Git repository, engineering conventions, ADR template, and milestone tracker.
+- **Status**: `ACCEPTED` (`13d574e` on `main`).
+
+### M1 — Architecture & Database Foundation
+- **Objective**: Complete system design artifacts (PRD, Domain Model, Service Boundaries, ERD, Authorization Matrix, API Contracts, ADRs) and verify Go + PostgreSQL toolchain readiness (`go`, `sqlc`, `golang-migrate`, Docker).
+- **Progress**:
+  - v2.0 design baseline committed at `6378093` on `main` / `docs`.
+  - v3.0 Architecture Alignment (`ADR-0002` and aligned design docs): `ACCEPTED`.
+  - Go SDK 1.27.4, `sqlc` v1.31.1, `golang-migrate` v4.20.1, and Docker PostgreSQL verified locally.
 - **Status**: `ACCEPTED`
-- **Test / Verification Evidence**:
-  - Verified clean `git status`, `main` branch, and `origin` remote configuration.
-  - Verified `git check-ignore` ignores `.env` and `*.key` files.
-  - Verified no real secrets exist in any tracked file.
-- **Learning Objectives**:
-  - Understand Architecture Decision Records (ADRs) and trade-off documentation.
-  - Understand incremental monorepo organization vs. premature scaffolding.
-  - Understand Conventional Commits and secret hygiene in Git.
-- **Git Commit Hash**: Recorded on `main` upon initial milestone commit
-- **Known Limitations**:
-  - Go SDK (`go`), `sqlc`, `golang-migrate`, `terraform`, and `k6` are not yet installed on the local workstation; Go SDK will be required before starting Go implementation in `M1`/`M2`.
 
----
-
-### M1 — System Design, Database Foundation & Go Foundation
-- **Objective**: Complete Phase 0 system design artifacts (PRD, Domain Model, Service Boundaries, Database Ownership, ERD, API Contracts, Authorization Matrix, Sequence Diagrams) and validate Go/PostgreSQL fundamentals with a focused foundation exercise.
-- **Sub-phases**:
-  - `M1A` — System Design Artifacts (`ACCEPTED`)
-  - `M1B` — Go & PostgreSQL Foundation (`NOT_STARTED` — requires Go SDK)
-- **Dependencies**: `M0` (`ACCEPTED`), Go SDK installed locally for `M1B`.
+### M2 — Identity & Authorization MVP
+- **Objective**: Admin-only authentication (`SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`), bcrypt password hashing, JWT access tokens, rotating refresh tokens with reuse detection, admin-managed account creation (+ bootstrap), scoped RBAC middleware, login failure rate limiting, and security audit logging.
+- **Progress**:
+  - Slice 1 (`b6a71d5`) & Slice 2 WIP (`f0e2968` local on `feature/identity-service`) complete with passing unit & PostgreSQL integration tests.
+  - Pending v3.0 adjustments (migration `000002`, replace public registration with admin-managed provisioning, add RBAC/scope middleware, login lockout, and local `audit_logs`) after `M1` v3.0 alignment is merged.
+- **Acceptance Criteria (v3.0)**:
+  1. Migration `000002` adds `accounts.failed_login_attempts`, `accounts.locked_until`, `roles.is_login_allowed` (`FALSE` for `MEMBER`/`APPLICANT`), `account_sessions`, and `audit_logs` cleanly (`up`/`down 1`/`up`) without modifying `000001`.
+  2. Public self-registration does not exist (`404`); `SUPER_ADMIN` bootstrap is idempotent via env config; `POST /api/v1/accounts` (`SUPER_ADMIN`) and `POST /api/v1/clubs/{club_id}/admin-accounts` (`CLUB_ADMIN`) enforce role/club boundaries (`201`, `409` duplicate email).
+  3. Login returns JWT + refresh token and tracks `account_sessions` (same `401` on bad email/password); refresh rotation uses `FOR UPDATE` and revokes `token_family_id` + `account_sessions` on token reuse; logout revokes token (`204`); `GET /api/v1/auth/me` returns scoped bindings.
+  4. Repeated failed logins trigger temporary lockout (`429 TOO_MANY_REQUESTS`); successful login resets failure counter.
+  5. Negative authorization tests pass for cross-club access (`403`), privilege escalation (`403`), `DEPARTMENT_LEADER` calling admin-provisioning endpoints (`403`), and assigning non-login roles (`422`/`403`).
+  6. Security events (`LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `TOKEN_REUSE_DETECTED`, `ADMIN_ACCOUNT_CREATED`, `ROLE_GRANTED`, `ROLE_REVOKED`) persist in `identity_db.audit_logs` with zero secrets/tokens.
+  7. `sqlc generate`, `gofmt -l .`, `go vet ./...`, `go test -count=1 -race ./...`, and `go build ./cmd/server` all pass.
 - **Status**: `IN_PROGRESS`
 
-### M2 — Identity Service MVP
-- **Objective**: Implement accounts, password hashing, JWT access tokens, refresh token rotation/revocation, RBAC, and club/department authorization middleware.
-- **Dependencies**: `M1`.
-- **Status**: `NOT_STARTED`
+### M3 — Member Management MVP
+- **Objective**: Member CRUD, search/filtering/pagination, lifecycle states (`ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`), independent `University Cohort` / `Club Cohort`, status history, and `member_external_identifiers` (no hard deletes).
+- **Dependencies**: `M2`. | **Status**: `NOT_STARTED`
 
-### M3 — Member Service MVP
-- **Objective**: Implement member profiles, lifecycle state transitions (no hard deletes), independent `University Cohort` and `Club Cohort`, search/filtering/pagination, and status history.
-- **Dependencies**: `M2`.
-- **Status**: `NOT_STARTED`
+### M4 — Spreadsheet File Synchronization (Excel / CSV)
+- **Objective**: Stage A (Excel `.xlsx`/CSV parsing, column mapping, validation, duplicate detection, preview, confirmed batch import) and Stage B (external record mapping, new/updated/unchanged/conflict detection, conflict resolution, non-destructive deletion marking, sync history) inside `member-service`.
+- **Dependencies**: `M3`. | **Status**: `NOT_STARTED`
 
-### M4 — Organization Service MVP
-- **Objective**: Implement clubs, departments, position catalog, single-active-department constraint, club/department appointments, and historical assignment records.
-- **Dependencies**: `M3`.
-- **Status**: `NOT_STARTED`
+### M5 — Google Sheets Integration
+- **Objective**: Stage C integration with Google Sheets API (approved OAuth / Service Account method per stakeholder setup), manual & scheduled sync, rate-limit handling, and sync status tracking.
+- **Dependencies**: `M4`. | **Status**: `NOT_STARTED`
 
-### M5 — Event Service MVP
-- **Objective**: Implement event lifecycle, registration/cancellation, concurrency-safe capacity enforcement, business uniqueness, and request idempotency.
-- **Dependencies**: `M4`.
-- **Status**: `NOT_STARTED`
+### M6 — Organization Management MVP
+- **Objective**: Clubs, departments, position catalog (`CLUB` and `DEPARTMENT` scopes), single-active-department constraint, concurrent appointments, transfer/appointment history, and department-scoped authorization.
+- **Dependencies**: `M3`. | **Status**: `NOT_STARTED`
 
-### M6 — Attendance Service MVP
-- **Objective**: Implement multi-session attendance, expiring/rotatable QR tokens (no PII), replay protection, manual attendance fallback, and `UNIQUE(session_id, member_id)` enforcement.
-- **Dependencies**: `M5`.
-- **Status**: `NOT_STARTED`
+### M7 — Event Management MVP
+- **Objective**: Event lifecycle (`DRAFT`, `PUBLISHED`, `CANCELLED`, `COMPLETED`), `event_categories`, `event_status_history`, admin-managed `event_participants`, concurrency-safe capacity checks, duplicate prevention, and idempotency.
+- **Dependencies**: `M3`, `M6`. | **Status**: `NOT_STARTED`
 
-### M7 — Service Integration & Asynchronous Messaging
-- **Objective**: Connect core services via REST with timeouts, retries (backoff + jitter), circuit breakers where justified, and AWS SQS + DLQ + Outbox/Inbox patterns for async flows.
-- **Dependencies**: `M6`.
-- **Status**: `NOT_STARTED`
+### M8 — Admin-Managed Attendance MVP
+- **Objective**: Multi-session event attendance recorded by authorized managers (single, bulk, or import), statuses (`PRESENT`, `ABSENT`, `EXCUSED`), unique `(session_id, member_id)` enforcement, and `attendance_change_history` + audit trail. (No QR self-check-in in MVP.)
+- **Dependencies**: `M7`. | **Status**: `NOT_STARTED`
 
-### M8 — Local Development Environment (Docker Compose)
-- **Objective**: Standardize multi-service local execution using per-service Dockerfiles, Docker Compose, PostgreSQL containers, health checks, seed data, and reproducible integration tests.
-- **Dependencies**: `M7`.
-- **Status**: `NOT_STARTED`
+### M9 — Management Dashboard & Audit Log
+- **Objective**: Real PostgreSQL-backed club/department/cohort/event/attendance statistics endpoints and queryable operational `audit_logs` across critical administrative actions.
+- **Dependencies**: `M2`–`M8`. | **Status**: `NOT_STARTED`
 
-### M9 — AWS Cloud Foundation
-- **Objective**: Deploy ClubHub onto AWS using least-privilege IAM, private/public VPC subnets, ALB, ECR, ECS, private RDS PostgreSQL, S3, Secrets Manager, CloudWatch Logs/Alarms, and AWS Budgets.
-- **Dependencies**: `M8`.
-- **Status**: `NOT_STARTED`
+### M10 — Containerized Development Environment
+- **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
+- **Dependencies**: `M2`–`M9`. | **Status**: `NOT_STARTED`
 
-### M10 — CI/CD Pipelines & Terraform IaC
-- **Objective**: Automate code quality gates (`gofmt`, `go vet`, unit/race/integration tests, Docker build) and ECS deployments with rollback safety via GitHub Actions, and codify AWS infrastructure in modular Terraform.
-- **Dependencies**: `M9`.
-- **Status**: `NOT_STARTED`
+### M11 — First AWS Deployment
+- **Objective**: Provision minimum necessary AWS foundation (IAM least privilege, VPC public/private subnets, ALB, ECR, ECS, private RDS PostgreSQL, Secrets Manager, CloudWatch, AWS Budgets) with Project Owner approval before any billable resource creation.
+- **Dependencies**: `M10`. | **Status**: `NOT_STARTED`
 
-### M11 — Observability, Performance & Load Testing
-- **Objective**: Implement OpenTelemetry tracing, Prometheus/Grafana dashboards, alerting, `pprof` profiling, PostgreSQL query tuning (`EXPLAIN ANALYZE`), and `k6` load/stress/spike/soak tests for core ClubHub scenarios.
-- **Dependencies**: `M10`.
-- **Status**: `NOT_STARTED`
+### M12 — Automated CI/CD & Infrastructure as Code
+- **Objective**: GitHub Actions (`gofmt`, `go vet`, `-race` tests, Docker image builds, deployment rollback safety) and modular Terraform with remote state and environment separation.
+- **Dependencies**: `M11`. | **Status**: `NOT_STARTED`
 
-### M12 — Production Reliability, SRE Labs, Security Ops, FinOps & PRR
-- **Objective**: Execute controlled `production-labs/` experiments (fault injection, backup/PITR restore, DR, SLI/SLO & error budgets, incident runbooks & postmortems, security audits, FinOps optimization) and pass the Production Readiness Review.
-- **Dependencies**: `M11`.
-- **Status**: `NOT_STARTED`
+### M13 — Observability Foundation
+- **Objective**: Platform-wide standardized structured logging, Prometheus metrics, OpenTelemetry distributed tracing, Grafana/CloudWatch dashboards, and actionable alerts.
+- **Dependencies**: `M12`. | **Status**: `NOT_STARTED`
 
-### M13 — Future Product Expansion & MLOps
-- **Objective**: Expand ClubHub with Recruitment, Notification, Analytics, and Audit services, and introduce Python-based ML/MLOps pipelines (FastAPI, Scikit-learn, MLflow) once the core platform is stable.
-- **Dependencies**: `M12`.
-- **Status**: `NOT_STARTED`
+### M14 — Production Engineering & Reliability Baseline
+- **Objective**: Controlled `production-labs/` experiments (`pprof` CPU/memory/goroutine profiling, PostgreSQL `EXPLAIN ANALYZE` & pool/lock tuning, retry/timeout/circuit breaker/backpressure tests, `k6` load testing, backup/PITR restore, incident runbooks & blameless postmortems, security ops, FinOps, and PRR).
+- **Dependencies**: `M13`. | **Status**: `NOT_STARTED`
+
+### M15 — AI Infrastructure & MLOps Foundation
+- **Objective**: Introduce Python ML/MLOps pipelines (`FastAPI`, `Scikit-learn`, `MLflow`, S3, model monitoring) only after core product and cloud foundation are mature and backed by validated club needs.
+- **Dependencies**: `M14`. | **Status**: `NOT_STARTED`
