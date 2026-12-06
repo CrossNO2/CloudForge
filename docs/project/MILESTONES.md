@@ -29,7 +29,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
-| `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `NOT_STARTED` | — |
+| `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
@@ -113,7 +113,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### FE1 — Next.js Admin Web Application MVP (`apps/web`)
 - **Objective**: Build the admin-only Next.js App Router web application (TypeScript, Tailwind CSS, `shadcn/ui`, React Hook Form + Zod, OpenAPI-typed client, TanStack Query, Playwright E2E) covering all 9 admin UI modules defined in [ADR-0003](../adr/0003-nextjs-admin-frontend.md): Authentication, Dashboard, Member Management, Spreadsheet Import & Sync, Organization Management, Event Management, Attendance Management, Audit & Reports, and Account & Permission Management.
-- **Dependencies**: `M2`–`M9`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - `docs/api-contracts/openapi.yaml` and `apps/web` implemented with Next.js 15 App Router, TypeScript strict mode, Tailwind CSS v4, shadcn/ui primitives, React Hook Form + Zod, TanStack Query, BFF API rewrites to all 6 Go backends, and Playwright E2E tests (`2 passed`), merged into `backend` (`f6b5719`).
+- **Dependencies**: `M2`–`M9`. | **Status**: `ACCEPTED`
 
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
