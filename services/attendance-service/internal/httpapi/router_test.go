@@ -78,7 +78,7 @@ func TestHealthAndReadyProbes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			router := NewRouter(testLogger(), tc.pinger)
+			router := NewRouter(testLogger(), tc.pinger, nil, nil)
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 			if tc.incomingReqID != "" {
 				req.Header.Set(RequestIDHeader, tc.incomingReqID)

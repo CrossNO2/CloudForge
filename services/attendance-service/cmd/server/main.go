@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CrossNO2/CloudForge/services/attendance-service/internal/attendance"
+	"github.com/CrossNO2/CloudForge/services/attendance-service/internal/auth"
 	"github.com/CrossNO2/CloudForge/services/attendance-service/internal/config"
 	"github.com/CrossNO2/CloudForge/services/attendance-service/internal/httpapi"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -56,9 +58,21 @@ func run() error {
 		return fmt.Errorf("ping database: %w", err)
 	}
 
+	verifier, err := auth.NewVerifier(cfg.JWTSecret, "clubhub-identity")
+	if err != nil {
+		return fmt.Errorf("init jwt verifier: %w", err)
+	}
+
+	var eventClient attendance.EventParticipantsClient = attendance.NoopEventParticipantsClient{}
+	if cfg.EventServiceURL != "" {
+		eventClient = attendance.NewHTTPEventParticipantsClient(cfg.EventServiceURL)
+	}
+	attService := attendance.NewService(pool, eventClient, logger)
+	attHandler := httpapi.NewAttendanceHandler(attService, logger)
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, pool),
+		Handler:           httpapi.NewRouter(logger, pool, verifier, attHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
