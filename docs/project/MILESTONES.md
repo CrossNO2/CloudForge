@@ -21,8 +21,8 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 |---|---|---|---|---|---|---|
 | `M0` | Product Discovery & Repository Foundation | Phase 0 | Foundation | None | `ACCEPTED` | `13d574e` |
 | `M1` | Architecture & Database Foundation (v3.0 Alignment) | Phase 1 | Foundation | `M0` | `ACCEPTED` | v3.0 aligned on `docs` / `main` |
-| `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | merged to `backend` / `main` |
-| `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `NOT_STARTED` | — |
+| `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | `9804a87` on `backend` / `main` |
+| `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `ACCEPTED` | merged to `backend` / `main` |
 | `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `NOT_STARTED` | — |
 | `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `NOT_STARTED` | — |
@@ -72,7 +72,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M3 — Member Management MVP
 - **Objective**: Member CRUD, search/filtering/pagination, lifecycle states (`ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`), independent `University Cohort` / `Club Cohort`, status history, and `member_external_identifiers` (no hard deletes).
-- **Dependencies**: `M2`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`488a8f5` — `member_db`, migration `000001_init_member`, `sqlc`, health probes, DB integration tests) and Slice 2 (stateless JWT verification, scoped RBAC, Cohorts CRUD, Member CRUD, search/filter/pagination, lifecycle state machine, `audit_logs`, and E2E integration tests) verified with `go test -count=1 -race ./...`.
+- **Dependencies**: `M2`. | **Status**: `ACCEPTED`
 
 ### M4 — Spreadsheet File Synchronization (Excel / CSV)
 - **Objective**: Stage A (Excel `.xlsx`/CSV parsing, column mapping, validation, duplicate detection, preview, confirmed batch import) and Stage B (external record mapping, new/updated/unchanged/conflict detection, conflict resolution, non-destructive deletion marking, sync history) inside `member-service`.
