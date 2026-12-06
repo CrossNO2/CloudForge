@@ -26,7 +26,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `ACCEPTED` | `f4a0c3d` on `backend` |
 | `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
-| `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `NOT_STARTED` | — |
+| `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `NOT_STARTED` | — |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `NOT_STARTED` | — |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `NOT_STARTED` | — |
@@ -95,7 +95,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M7 — Event Management MVP
 - **Objective**: Event lifecycle (`DRAFT`, `PUBLISHED`, `CANCELLED`, `COMPLETED`), `event_categories`, `event_status_history`, admin-managed `event_participants`, concurrency-safe capacity checks, duplicate prevention, and idempotency.
-- **Dependencies**: `M3`, `M6`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`2e77317` — `event_db`, migration `000001_init_event`, `sqlc`, health probes, DB constraint & atomic capacity tests) and Slice 2 (`82c5e5b` — HS256 JWT + scoped RBAC, `member-service` active check, event lifecycle state machine, `Idempotency-Key` SHA-256 checks, concurrent last-seat race test, `audit_logs`, E2E `-race` tests) merged into `backend` (`7717134`).
+- **Dependencies**: `M3`, `M6`. | **Status**: `ACCEPTED`
 
 ### M8 — Admin-Managed Attendance MVP
 - **Objective**: Multi-session event attendance recorded by authorized managers (single, bulk, or import), statuses (`PRESENT`, `ABSENT`, `EXCUSED`), unique `(session_id, member_id)` enforcement, and `attendance_change_history` + audit trail. (No QR self-check-in in MVP.)
