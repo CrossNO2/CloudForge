@@ -16,6 +16,7 @@ import (
 	"github.com/CrossNO2/CloudForge/services/member-service/internal/config"
 	"github.com/CrossNO2/CloudForge/services/member-service/internal/httpapi"
 	"github.com/CrossNO2/CloudForge/services/member-service/internal/member"
+	clubsSync "github.com/CrossNO2/CloudForge/services/member-service/internal/sync"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -64,10 +65,12 @@ func run() error {
 	}
 	memberService := member.NewService(pool, logger)
 	memberHandler := httpapi.NewMemberHandler(memberService, logger)
+	syncService := clubsSync.NewService(pool, logger)
+	syncHandler := httpapi.NewSyncHandler(syncService, logger)
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, pool, verifier, memberHandler),
+		Handler:           httpapi.NewRouter(logger, pool, verifier, memberHandler, syncHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

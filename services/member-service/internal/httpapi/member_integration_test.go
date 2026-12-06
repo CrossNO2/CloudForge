@@ -81,7 +81,7 @@ func TestMemberEndToEndIntegration(t *testing.T) {
 	}
 	svc := member.NewService(pool, testLogger())
 	handler := NewMemberHandler(svc, testLogger())
-	router := NewRouter(testLogger(), pool, verifier, handler)
+	router := NewRouter(testLogger(), pool, verifier, handler, nil)
 
 	clubA := uuid.New()
 	clubB := uuid.New()
