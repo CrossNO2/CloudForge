@@ -19,8 +19,8 @@ This document reconciles the **Master Project Roadmap v2.0**, **Production Engin
 
 | ID | Milestone | Dependencies | Status | Git Commit |
 |---|---|---|---|---|
-| `M0` | Repository & Engineering Foundation | None | `ACCEPTED` | initial commit on `main` |
-| `M1` | System Design, Database Foundation & Go Foundation | `M0` | `NOT_STARTED` | — |
+| `M0` | Repository & Engineering Foundation | None | `ACCEPTED` | `13d574e` |
+| `M1` | System Design, Database Foundation & Go Foundation | `M0` | `IN_PROGRESS` | — |
 | `M2` | Identity Service MVP | `M1` | `NOT_STARTED` | — |
 | `M3` | Member Service MVP | `M2` | `NOT_STARTED` | — |
 | `M4` | Organization Service MVP | `M3` | `NOT_STARTED` | — |
@@ -67,8 +67,11 @@ This document reconciles the **Master Project Roadmap v2.0**, **Production Engin
 
 ### M1 — System Design, Database Foundation & Go Foundation
 - **Objective**: Complete Phase 0 system design artifacts (PRD, Domain Model, Service Boundaries, Database Ownership, ERD, API Contracts, Authorization Matrix, Sequence Diagrams) and validate Go/PostgreSQL fundamentals with a focused foundation exercise.
-- **Dependencies**: `M0` (`ACCEPTED`), Go SDK installed locally.
-- **Status**: `NOT_STARTED`
+- **Sub-phases**:
+  - `M1A` — System Design Artifacts (`ACCEPTED`)
+  - `M1B` — Go & PostgreSQL Foundation (`NOT_STARTED` — requires Go SDK)
+- **Dependencies**: `M0` (`ACCEPTED`), Go SDK installed locally for `M1B`.
+- **Status**: `IN_PROGRESS`
 
 ### M2 — Identity Service MVP
 - **Objective**: Implement accounts, password hashing, JWT access tokens, refresh token rotation/revocation, RBAC, and club/department authorization middleware.
