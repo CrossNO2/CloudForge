@@ -1,21 +1,274 @@
+name: cloudforge
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: cloudforge-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: clubhub
-      POSTGRES_PASSWORD: change_me_local_only
-      POSTGRES_DB: identity_db
+      POSTGRES_USER: ${POSTGRES_USER:-clubhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      POSTGRES_DB: postgres
     ports:
-      - "5433:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - cloudforge_pgdata:/var/lib/postgresql/data
-      - ./infrastructure/docker/postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U clubhub -d identity_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clubhub} -d postgres"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 10
+    networks:
+      - cloudforge-net
+
+  db-migrate:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-clubhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      SEED_LOCAL_DATA: ${SEED_LOCAL_DATA:-true}
+    volumes:
+      - ./infra/postgres/migrate-all.sh:/scripts/migrate-all.sh:ro
+      - ./infra/postgres/seed.sql:/scripts/seed.sql:ro
+      - ./services/identity-service/migrations:/migrations/identity:ro
+      - ./services/member-service/migrations:/migrations/member:ro
+      - ./services/organization-service/migrations:/migrations/organization:ro
+      - ./services/event-service/migrations:/migrations/event:ro
+      - ./services/attendance-service/migrations:/migrations/attendance:ro
+    entrypoint: ["sh", "/scripts/migrate-all.sh"]
+    restart: "no"
+    networks:
+      - cloudforge-net
+
+  identity-service:
+    build:
+      context: ./services/identity-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      PORT: "8081"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/identity_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-168h}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCK_DURATION: ${LOGIN_LOCK_DURATION:-15m}
+      BOOTSTRAP_SUPER_ADMIN_EMAIL: ${BOOTSTRAP_SUPER_ADMIN_EMAIL:-superadmin@cloudforge.local}
+      BOOTSTRAP_SUPER_ADMIN_PASSWORD: ${BOOTSTRAP_SUPER_ADMIN_PASSWORD:-ChangeMeLocal123!}
+      BOOTSTRAP_SUPER_ADMIN_NAME: ${BOOTSTRAP_SUPER_ADMIN_NAME:-CloudForge Local Super Admin}
+    ports:
+      - "${IDENTITY_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  member-service:
+    build:
+      context: ./services/member-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      PORT: "8082"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/member_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+    ports:
+      - "${MEMBER_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  organization-service:
+    build:
+      context: ./services/organization-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      member-service:
+        condition: service_healthy
+    environment:
+      PORT: "8083"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/organization_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+      MEMBER_SERVICE_URL: http://member-service:8082
+    ports:
+      - "${ORGANIZATION_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  event-service:
+    build:
+      context: ./services/event-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      member-service:
+        condition: service_healthy
+    environment:
+      PORT: "8084"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/event_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+      MEMBER_SERVICE_URL: http://member-service:8082
+    ports:
+      - "${EVENT_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  attendance-service:
+    build:
+      context: ./services/attendance-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      event-service:
+        condition: service_healthy
+    environment:
+      PORT: "8085"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/attendance_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+      EVENT_SERVICE_URL: http://event-service:8084
+    ports:
+      - "${ATTENDANCE_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  dashboard-service:
+    build:
+      context: ./services/dashboard-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      PORT: "8086"
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-min-32-characters-long}
+      IDENTITY_DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/identity_db?sslmode=disable
+      MEMBER_DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/member_db?sslmode=disable
+      ORGANIZATION_DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/organization_db?sslmode=disable
+      EVENT_DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/event_db?sslmode=disable
+      ATTENDANCE_DATABASE_URL: postgres://${POSTGRES_USER:-clubhub}:${POSTGRES_PASSWORD:-change_me_local_only}@postgres:5432/attendance_db?sslmode=disable
+    ports:
+      - "${DASHBOARD_PORT:-8086}:8086"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8086/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        IDENTITY_SERVICE_URL: http://identity-service:8081
+        MEMBER_SERVICE_URL: http://member-service:8082
+        ORGANIZATION_SERVICE_URL: http://organization-service:8083
+        EVENT_SERVICE_URL: http://event-service:8084
+        ATTENDANCE_SERVICE_URL: http://attendance-service:8085
+        DASHBOARD_SERVICE_URL: http://dashboard-service:8086
+    restart: unless-stopped
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      member-service:
+        condition: service_healthy
+      organization-service:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+      attendance-service:
+        condition: service_healthy
+      dashboard-service:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      MEMBER_SERVICE_URL: http://member-service:8082
+      ORGANIZATION_SERVICE_URL: http://organization-service:8083
+      EVENT_SERVICE_URL: http://event-service:8084
+      ATTENDANCE_SERVICE_URL: http://attendance-service:8085
+      DASHBOARD_SERVICE_URL: http://dashboard-service:8086
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - cloudforge-net
 
 volumes:
   cloudforge_pgdata:
+
+networks:
+  cloudforge-net:
+    driver: bridge
