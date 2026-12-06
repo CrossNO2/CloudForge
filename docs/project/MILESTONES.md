@@ -28,7 +28,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
-| `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `NOT_STARTED` | — |
+| `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `NOT_STARTED` | — |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `NOT_STARTED` | — |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
@@ -107,7 +107,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M9 — Management Dashboard & Audit Log
 - **Objective**: Real PostgreSQL-backed club/department/cohort/event/attendance statistics endpoints and queryable operational `audit_logs` across critical administrative actions.
-- **Dependencies**: `M2`–`M8`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - `services/dashboard-service` (`77ea00f`) implemented pure read-only PostgreSQL aggregations (`GET /dashboard/overview`, scoped for `DEPARTMENT_LEADER`) and multi-DB federated `audit_logs` queries (`GET /audit-logs`, restricted to `SUPER_ADMIN` / `CLUB_ADMIN`) across all 5 service databases (`identity_db`, `member_db`, `organization_db`, `event_db`, `attendance_db`), verified with multi-DB E2E `-race` tests and merged into `backend` (`d69bc5c`).
+- **Dependencies**: `M2`–`M8`. | **Status**: `ACCEPTED`
 
 ### FE1 — Next.js Admin Web Application MVP (`apps/web`)
 - **Objective**: Build the admin-only Next.js App Router web application (TypeScript, Tailwind CSS, `shadcn/ui`, React Hook Form + Zod, OpenAPI-typed client, TanStack Query, Playwright E2E) covering all 9 admin UI modules defined in [ADR-0003](../adr/0003-nextjs-admin-frontend.md): Authentication, Dashboard, Member Management, Spreadsheet Import & Sync, Organization Management, Event Management, Attendance Management, Audit & Reports, and Account & Permission Management.
