@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/CrossNO2/CloudForge/services/identity-service/internal/auth"
 	"github.com/CrossNO2/CloudForge/services/identity-service/internal/config"
 	"github.com/CrossNO2/CloudForge/services/identity-service/internal/httpapi"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -56,9 +57,16 @@ func run() error {
 		return fmt.Errorf("ping database: %w", err)
 	}
 
+	tokenManager, err := auth.NewTokenManager(cfg.JWTSecret, "clubhub-identity", cfg.JWTAccessTTL)
+	if err != nil {
+		return fmt.Errorf("init token manager: %w", err)
+	}
+	authService := auth.NewService(pool, tokenManager, cfg.JWTRefreshTTL, logger)
+	authHandler := httpapi.NewAuthHandler(authService, logger)
+
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, pool),
+		Handler:           httpapi.NewRouter(logger, pool, tokenManager, authHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

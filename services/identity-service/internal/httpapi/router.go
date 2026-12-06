@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/CrossNO2/CloudForge/services/identity-service/internal/auth"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -14,8 +15,8 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// NewRouter constructs the HTTP router with observability middleware and health probes.
-func NewRouter(logger *slog.Logger, db Pinger) http.Handler {
+// NewRouter constructs the HTTP router with observability middleware, health probes, and auth routes.
+func NewRouter(logger *slog.Logger, db Pinger, tokens *auth.TokenManager, authHandler *AuthHandler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(RequestID)
 	r.Use(AccessLogger(logger, "identity-service"))
@@ -45,6 +46,20 @@ func NewRouter(logger *slog.Logger, db Pinger) http.Handler {
 
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	if authHandler != nil && tokens != nil {
+		r.Route("/api/v1/auth", func(authRouter chi.Router) {
+			authRouter.Post("/register", authHandler.Register)
+			authRouter.Post("/login", authHandler.Login)
+			authRouter.Post("/refresh", authHandler.Refresh)
+
+			authRouter.Group(func(protected chi.Router) {
+				protected.Use(Authenticate(tokens))
+				protected.Post("/logout", authHandler.Logout)
+				protected.Get("/me", authHandler.Me)
+			})
+		})
+	}
 
 	return r
 }

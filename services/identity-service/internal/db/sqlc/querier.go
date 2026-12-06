@@ -12,9 +12,16 @@ import (
 
 type Querier interface {
 	CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error)
+	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
 	GetAccountByEmail(ctx context.Context, email string) (Account, error)
 	GetAccountByID(ctx context.Context, id uuid.UUID) (Account, error)
+	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (RefreshToken, error)
+	GetRefreshTokenByHashForUpdate(ctx context.Context, tokenHash string) (RefreshToken, error)
+	ListActiveAccountRoles(ctx context.Context, accountID uuid.UUID) ([]ListActiveAccountRolesRow, error)
 	ListRoles(ctx context.Context) ([]Role, error)
+	RevokeRefreshTokenByHash(ctx context.Context, arg RevokeRefreshTokenByHashParams) (int64, error)
+	RevokeRefreshTokenFamily(ctx context.Context, tokenFamilyID uuid.UUID) error
+	RevokeRefreshTokenWithReplacement(ctx context.Context, arg RevokeRefreshTokenWithReplacementParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -14,10 +14,13 @@ type Config struct {
 	DatabaseURL     string
 	LogLevel        string
 	ShutdownTimeout time.Duration
+	JWTSecret       string
+	JWTAccessTTL    time.Duration
+	JWTRefreshTTL   time.Duration
 }
 
 // Load reads configuration from environment variables with safe local defaults.
-// DATABASE_URL is mandatory so the service fails fast when misconfigured.
+// DATABASE_URL and JWT_SECRET are mandatory so the service fails fast when misconfigured.
 func Load() (Config, error) {
 	port, err := envInt("PORT", 8081)
 	if err != nil {
@@ -29,9 +32,24 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	jwtAccessTTL, err := envDuration("JWT_ACCESS_TTL", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	jwtRefreshTTL, err := envDuration("JWT_REFRESH_TTL", 168*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
+	}
+
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if len(jwtSecret) < 32 {
+		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 characters")
 	}
 
 	return Config{
@@ -40,6 +58,9 @@ func Load() (Config, error) {
 		DatabaseURL:     dbURL,
 		LogLevel:        envString("LOG_LEVEL", "info"),
 		ShutdownTimeout: shutdownTimeout,
+		JWTSecret:       jwtSecret,
+		JWTAccessTTL:    jwtAccessTTL,
+		JWTRefreshTTL:   jwtRefreshTTL,
 	}, nil
 }
 
