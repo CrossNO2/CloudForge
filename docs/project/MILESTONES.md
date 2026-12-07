@@ -168,9 +168,9 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 |---|---|---|---|---|---|
 | `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `ACCEPTED` |
 | `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `ACCEPTED` |
-| `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `VERIFIED` |
-| `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `NOT_STARTED` |
-| `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `NOT_STARTED` |
+| `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `ACCEPTED` |
+| `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `VERIFIED` |
+| `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `VERIFIED` |
 | `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `NOT_STARTED` |
 | `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `NOT_STARTED` |
 | `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `NOT_STARTED` |
@@ -194,15 +194,24 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
   - Built `services/mcp-servers/` (`mcp 2.3.0` `MCPServer` over `stdio`) with shared `common/` secret redaction, `<untrusted_tool_output>` framing, and `stderr` JSON audit logger.
   - Implemented `repo_reader` (`list_files`, `read_file_range`, `search_code`, `git_status_diff`, `repo://readme` with `REPO_ROOT` confinement and `.env*`/key blocking) and `postgres_inspector` (`list_tables`, `describe_table`, `get_migration_versions`, `explain_select_query` with SQL keyword/comment/DB allowlist + Postgres `default_transaction_read_only=on` & `statement_timeout=3000`).
   - Verified with `pytest -v` (`27 passed in 3.34s`, including negative security tests, live PostgreSQL `ReadOnlySqlTransaction` enforcement on `localhost:5433`, and real `stdio_client` MCP protocol tests).
-- **Dependencies**: `AI-01`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-01`. | **Status**: `ACCEPTED` (pushed `0653f9e` on `ai-hub`)
 
 ### AI-04 — Multi-Agent Orchestration
 - **Objective**: Coordinate 3–4 core roles (`Architect`, `Backend/Frontend`, `QA & Security Reviewer`) with non-overlapping file ownership on a real ClubHub task, benchmarked against a Single-Agent baseline.
-- **Dependencies**: `AI-02`, `AI-03`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Defined 4 role-scoped specialized agents (`architect-agent`, `backend-agent`, `frontend-agent`, `qa-security-reviewer`) plus a comparison `single-agent-generalist` in `services/agent-hub-api/app/registries.py` with explicit skill routing and default-deny tool allowlists.
+  - Enforced disjoint specialist path decomposition via `validate_non_overlapping_ownership` (`FILE_OWNERSHIP_CONFLICT` failure guard) and sequential specialist + security review handoffs.
+  - Ran `tests/benchmark_single_vs_multi.py` across 3 representative ClubHub tasks under `MockModelProvider` against live `agent_hub_db` and recorded structural baseline results in `docs/ai/evals/single-vs-multi-agent-baseline.md`.
+- **Dependencies**: `AI-02`, `AI-03`. | **Status**: `VERIFIED`
 
 ### AI-05 — Workflow Engineering
 - **Objective**: Implement `services/agent-hub-api/` (Python FastAPI + Pydantic v2 + `agent_hub_db`), Google Gemini API + `MockProvider`, explicit checkpointed workflow state machine, retry/timeout/budget guardrails, and HITL approvals.
-- **Dependencies**: `AI-03`, `AI-04`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Built isolated `services/agent-hub-api/` (Python 3.12 + FastAPI + Pydantic v2 + `psycopg`) backed by dedicated PostgreSQL database `agent_hub_db` (`migrations/000001_init_agent_hub.up.sql`, 7 tables cleanly isolated from ClubHub's 5 DBs).
+  - Implemented `GeminiModelProvider` (`x-goog-api-key`, structured JSON output, secret redaction, bounded `429`/5xx retries) alongside deterministic `MockModelProvider`.
+  - Implemented explicit checkpointed state machine (`WorkflowOrchestrator`), `idempotency_key` resume (`resume_workflow`), dual HITL approval gates (`PLAN_APPROVAL`, `FINAL_ACCEPTANCE`) with `REVISION_REQUESTED` loop, budget/max-steps guardrails, reference-by-ID redacted artifacts, and default-deny `ToolExecutor` persisted in `tool_audit_logs`.
+  - Verified with `.venv\Scripts\python.exe -m pytest -v` against live `agent_hub_db` (`12 passed` across `test_providers.py`, `test_orchestrator_e2e.py`, and `test_api_fastapi.py`).
+- **Dependencies**: `AI-03`, `AI-04`. | **Status**: `VERIFIED`
 
 ### AI-06 — CloudForge Agent Hub UI MVP
 - **Objective**: Build the decoupled `apps/agent-hub/` Next.js console for Agent Registry, Skills Registry, MCP Registry, Workflow Manager/History, and Approval Center.
