@@ -24,7 +24,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | `9804a87` on `backend` / `main` |
 | `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `ACCEPTED` | merged to `backend` / `main` |
 | `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `ACCEPTED` | `f4a0c3d` on `backend` |
-| `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `VERIFIED` | `backend` + `frontend` |
+| `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `ACCEPTED` | `23ef06a` (`backend`), `1dbc2be` (`frontend`) |
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
@@ -33,8 +33,8 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `ACCEPTED` | `994dbad`, `2f285f8` on `backend` |
 | `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `ACCEPTED` | `51d16e4` on `backend` |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
-| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `VERIFIED` | IaC on `infrastructure` |
-| `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `VERIFIED` | Workflows & TF on `infrastructure` |
+| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `ACCEPTED` | `72ab020` (`infrastructure`, IaC baseline) |
+| `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `ACCEPTED` | `72ab020` (`infrastructure`) |
 | `M13` | Observability Foundation (OTel, Prometheus, Grafana) | Phase 12 | Operations | `M12` | `NOT_STARTED` | — |
 | `M14` | Production Engineering, SRE Labs, Security Ops, FinOps & PRR | Phase 13 | Operations | `M13` | `NOT_STARTED` | — |
 | `M15` | AI Infrastructure & MLOps Foundation (Python) | Phase 14 | Future | `M14` | `NOT_STARTED` | — |
@@ -146,14 +146,14 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 - **Progress**:
   - Created modular Terraform 1.9+ IaC under `infra/terraform/` (`modules/vpc`, `modules/ecs-clubhub`, `modules/data`, and `environments/dev`) covering 3-tier VPC (`enable_nat_gateway=false` dev cost guard), ALB + 7 ECR repos + Fargate cluster + Secrets Manager + CloudWatch + AWS Budget cap, and private encrypted RDS PostgreSQL 16 + ElastiCache Redis 7 (`$0` live AWS spend; `terraform apply` gated on Project Owner AWS account & budget sign-off).
   - Verified with `hashicorp/terraform:1.9` (`fmt -check -recursive` and `init -backend=false && validate` → `Success! The configuration is valid.`).
-- **Dependencies**: `M10`, `FE2`, `FE3`. | **Status**: `VERIFIED`
+- **Dependencies**: `M10`, `FE2`, `FE3`. | **Status**: `ACCEPTED` (`72ab020` on `infrastructure` — verified IaC baseline; `terraform apply` awaits Project Owner AWS account & budget approval)
 
 ### M12 — Automated CI/CD & Infrastructure as Code
 - **Objective**: GitHub Actions (`gofmt`, `go vet`, `-race` tests, Docker image builds, deployment rollback safety) and modular Terraform with remote state and environment separation.
 - **Progress**:
   - Implemented 4 GitHub Actions pipelines under `.github/workflows/` (`ci-go.yml` across all 6 Go services with Postgres 16 `-race` tests, `ci-web.yml` for `apps/web`, `ci-ai-hub.yml` for skills/MCP/Agent Hub, and `terraform-validate.yml` for HCL `fmt -check` + `validate`).
   - Added remote S3 + DynamoDB state locking template (`infra/terraform/environments/dev/backend.tf.example`) and verified all 4 YAML workflow manifests cleanly (`yaml.safe_load`).
-- **Dependencies**: `M11`. | **Status**: `VERIFIED`
+- **Dependencies**: `M11`. | **Status**: `ACCEPTED` (`72ab020` on `infrastructure`)
 
 ### M13 — Observability Foundation
 - **Objective**: Platform-wide standardized structured logging, Prometheus metrics, OpenTelemetry distributed tracing, Grafana/CloudWatch dashboards, and actionable alerts.
@@ -182,7 +182,7 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 | `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `ACCEPTED` |
 | `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `ACCEPTED` |
 | `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `ACCEPTED` |
-| `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `VERIFIED` |
+| `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `ACCEPTED` |
 
 ### AI-01 — LLM-Assisted Software Engineering
 - **Objective**: Establish repeatable LLM usage guidelines, prompt/context templates, verification checklists, and evaluation examples.
@@ -244,4 +244,4 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 - **Progress**:
   - Added multi-stage non-root Dockerfiles (`services/agent-hub-api/Dockerfile`, `apps/agent-hub/Dockerfile`) with `.dockerignore` files and `docker-compose.ai-hub.yml` connecting to shared `cloudforge_cloudforge-net`; verified `docker compose -f docker-compose.ai-hub.yml config -q` and built both `cloudforge/agent-hub-api:local` and `cloudforge/agent-hub-web:local` (exit `0`).
   - Created isolated Terraform 1.9+ AWS module (`infra/terraform/modules/agent-hub/`) defining Fargate ECS cluster/services, AES256 private S3 artifacts bucket with 90-day lifecycle, Secrets Manager slots (`gemini-api-key`, `database-url`), least-privilege IAM roles, CloudWatch log groups, and `aws_budgets_budget` alerts ($0 billable resources applied; live AWS `terraform apply` gated by Project Owner approval).
-- **Dependencies**: `AI-07`, `M11`, `M12`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-07`, `M11`, `M12`. | **Status**: `ACCEPTED` (`a179ff6` on `ai-hub` — verified container images & AWS IaC; `terraform apply` awaits Project Owner AWS account & budget approval)

@@ -41,6 +41,36 @@ Initial ClubHub stakeholder: **CLB Vẽ — HAU**.
 | AI Engineering (Agent Hub) | Python 3.12, FastAPI, Pydantic v2, Official Python MCP SDK, Google Gemini API (+ MockProvider), independent Next.js (`apps/agent-hub`), isolated PostgreSQL (`agent_hub_db`) |
 | Future MLOps (`M15`) | Python, FastAPI, Scikit-learn, MLflow |
 
+## Repository Layout & Local Quick Start
+
+```text
+apps/
+  web/                    # ClubHub Admin Console (Next.js 15 BFF on :3000)
+  agent-hub/              # Decoupled AI Agent Hub Console (Next.js 15 BFF on :3001)
+services/
+  identity-service/       # Go RBAC & JWT/refresh auth (:8081)
+  member-service/         # Go Members, Cohorts, CSV/XLSX/Google Sheets Sync (:8082)
+  organization-service/   # Go Clubs, Departments, Positions (:8083)
+  event-service/          # Go Events & Capacity Registration (:8084)
+  attendance-service/     # Go Multi-Session Attendance (:8085)
+  dashboard-service/      # Go Read-Only Aggregations & Audit Logs (:8086)
+  agent-hub-api/          # Python FastAPI Agent Control Plane, OTel & Gemini/Mock (:8090)
+  mcp-servers/            # Controlled Read-Only MCP servers (stdio)
+skills/                   # Version-controlled Repo Agent Skills + Validator
+infra/
+  postgres/               # Multi-DB init, migrations & seed scripts
+  terraform/              # AWS VPC, RDS/Redis, ClubHub ECS & Agent Hub ECS modules (M11, AI-08)
+.github/workflows/        # Automated Go, Next.js, AI Hub & Terraform CI/CD (M12)
+```
+
+```powershell
+# 1. Start ClubHub (PostgreSQL + Redis + 6 Go microservices + Next.js Web on :3000)
+docker compose up -d
+
+# 2. (Optional) Start Hybrid AI Agent Hub alongside ClubHub (:3001 + :8090)
+docker compose -f docker-compose.yml -f docker-compose.ai-hub.yml up -d
+```
+
 ## Project Documentation
 
 - [Milestone Tracker (`M0`–`M15`)](docs/project/MILESTONES.md) — Unified delivery, Release 1/2, and learning roadmap.

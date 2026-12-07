@@ -76,18 +76,18 @@ flowchart TB
 
 ## 2. AI Engineering Workstreams (`AI-01`–`AI-08`)
 
-All workstreams currently start at `NOT_STARTED` following architectural lock-down in Slice A0.
+All workstreams (`AI-01`–`AI-08`) are implemented on `main` (via `ai-hub`), with live AWS `terraform apply` in `AI-08` gated on Project Owner AWS account and cost approval.
 
 | ID | Workstream | Primary Deliverables | Dependencies | Status |
 |---|---|---|---|---|
-| `AI-01` | LLM-Assisted Software Engineering | `docs/ai/LLM_ENGINEERING_GUIDELINES.md`, prompt/context templates, verification checklist, baseline eval examples | Slice A0, `FE2`, `FE3` | `NOT_STARTED` |
-| `AI-02` | Agent Skills Engineering | Version-controlled `skills/` library (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) + schema validator & evals | `AI-01` | `NOT_STARTED` |
-| `AI-03` | MCP Engineering | `services/mcp-servers/` (`mcp-repo-reader`, `mcp-postgres-inspector`, later `mcp-github-readonly`) with official Python `mcp` SDK + security boundary tests | `AI-01` | `NOT_STARTED` |
-| `AI-04` | Multi-Agent Orchestration | 3–4 core agent roles (`Architect`, `Backend`/`Frontend`, `QA & Security Reviewer`) executing 1 real ClubHub workflow with non-overlapping file ownership | `AI-02`, `AI-03` | `NOT_STARTED` |
-| `AI-05` | Workflow Engineering | `services/agent-hub-api/` FastAPI runtime, `agent_hub_db` migrations, explicit state machine, checkpoints, retry/timeout/budget guardrails, HITL approval APIs, LangGraph evaluation ADR | `AI-03`, `AI-04` | `NOT_STARTED` |
-| `AI-06` | CloudForge Agent Hub UI MVP | `apps/agent-hub/` Next.js App Router UI (Agent Registry, Skills Registry, MCP Registry, Workflow Manager/History, Approval Center) | `AI-05` | `NOT_STARTED` |
-| `AI-07` | Governance & Agent Observability | Golden eval datasets, Single-Agent vs Multi-Agent benchmark report, OpenTelemetry traces, token/cost telemetry, security & redaction regression suite | `AI-05`, `AI-06` | `NOT_STARTED` |
-| `AI-08` | Independent Cloud Deployment | Containerized `agent-hub-api` + `apps/agent-hub` + MCP deployment on AWS ECS, S3 artifacts, Secrets Manager, IAM isolation, budget alerts | `AI-07`, `M11`, `M12` | `NOT_STARTED` |
+| `AI-01` | LLM-Assisted Software Engineering | `docs/ai/LLM_ENGINEERING_GUIDELINES.md`, prompt/context templates, verification checklist, baseline eval examples | Slice A0, `FE2`, `FE3` | `ACCEPTED` |
+| `AI-02` | Agent Skills Engineering | Version-controlled `skills/` library (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) + schema validator & evals | `AI-01` | `ACCEPTED` |
+| `AI-03` | MCP Engineering | `services/mcp-servers/` (`mcp-repo-reader`, `mcp-postgres-inspector`, later `mcp-github-readonly`) with official Python `mcp` SDK + security boundary tests | `AI-01` | `ACCEPTED` |
+| `AI-04` | Multi-Agent Orchestration | 3–4 core agent roles (`Architect`, `Backend`/`Frontend`, `QA & Security Reviewer`) executing 1 real ClubHub workflow with non-overlapping file ownership | `AI-02`, `AI-03` | `ACCEPTED` |
+| `AI-05` | Workflow Engineering | `services/agent-hub-api/` FastAPI runtime, `agent_hub_db` migrations, explicit state machine, checkpoints, retry/timeout/budget guardrails, HITL approval APIs, LangGraph evaluation ADR | `AI-03`, `AI-04` | `ACCEPTED` |
+| `AI-06` | CloudForge Agent Hub UI MVP | `apps/agent-hub/` Next.js App Router UI (Agent Registry, Skills Registry, MCP Registry, Workflow Manager/History, Approval Center) | `AI-05` | `ACCEPTED` |
+| `AI-07` | Governance & Agent Observability | Golden eval datasets, Single-Agent vs Multi-Agent benchmark report, OpenTelemetry traces, token/cost telemetry, security & redaction regression suite | `AI-05`, `AI-06` | `ACCEPTED` |
+| `AI-08` | Independent Cloud Deployment | Containerized `agent-hub-api` + `apps/agent-hub` + MCP deployment on AWS ECS, S3 artifacts, Secrets Manager, IAM isolation, budget alerts | `AI-07`, `M11`, `M12` | `ACCEPTED` |
 
 ---
 
