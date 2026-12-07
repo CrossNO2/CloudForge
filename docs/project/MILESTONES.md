@@ -172,8 +172,8 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 | `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `ACCEPTED` |
 | `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `ACCEPTED` |
 | `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `ACCEPTED` |
-| `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `VERIFIED` |
-| `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `NOT_STARTED` |
+| `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `ACCEPTED` |
+| `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `VERIFIED` |
 
 ### AI-01 — LLM-Assisted Software Engineering
 - **Objective**: Establish repeatable LLM usage guidelines, prompt/context templates, verification checklists, and evaluation examples.
@@ -228,8 +228,11 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
   - Created golden evaluation dataset `docs/ai/evals/golden-tasks.json` and runner `services/agent-hub-api/tests/eval_golden_suite.py`, producing `docs/ai/evals/golden-eval-report.md` (`5/5` cases passed under `MockModelProvider`).
   - Added security & redaction regression suite `tests/test_security_redaction_regression.py` verifying JWT, Bearer, DSN, AWS, Gemini, OpenAI secret masking, OTel span attribute redaction, path traversal/key-file blocking, and telemetry endpoints (`16 passed` pytest).
   - Added `/telemetry` Observability & Governance view in `apps/agent-hub/` (`TelemetryView`, allowlist updates, Vitest `5 passed`, `next build` `9/9` routes, `tsc --noEmit` exit `0`).
-- **Dependencies**: `AI-05`, `AI-06`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-05`, `AI-06`. | **Status**: `ACCEPTED` (pushed `24433f9` on `ai-hub`)
 
 ### AI-08 — Independent Cloud Deployment
 - **Objective**: Deploy Agent Hub (`services/agent-hub-api`, `apps/agent-hub`, MCP servers, S3 artifacts, Secrets Manager) on AWS ECS independently from ClubHub business services.
-- **Dependencies**: `AI-07`, `M11`, `M12`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Added multi-stage non-root Dockerfiles (`services/agent-hub-api/Dockerfile`, `apps/agent-hub/Dockerfile`) with `.dockerignore` files and `docker-compose.ai-hub.yml` connecting to shared `cloudforge_cloudforge-net`; verified `docker compose -f docker-compose.ai-hub.yml config -q` and built both `cloudforge/agent-hub-api:local` and `cloudforge/agent-hub-web:local` (exit `0`).
+  - Created isolated Terraform 1.9+ AWS module (`infra/terraform/modules/agent-hub/`) defining Fargate ECS cluster/services, AES256 private S3 artifacts bucket with 90-day lifecycle, Secrets Manager slots (`gemini-api-key`, `database-url`), least-privilege IAM roles, CloudWatch log groups, and `aws_budgets_budget` alerts ($0 billable resources applied; live AWS `terraform apply` gated by Project Owner approval).
+- **Dependencies**: `AI-07`, `M11`, `M12`. | **Status**: `VERIFIED`
