@@ -22,7 +22,7 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+export function LoginView() {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale, t } = useLocale();
@@ -100,15 +100,15 @@ export default function LoginPage() {
 
           <div className="mt-6 space-y-2.5 border-t border-[var(--jb-border-subtle)] pt-4 text-[11px] text-[var(--jb-text-secondary)]">
             <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 text-[var(--jb-accent)] shrink-0" />
+              <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--jb-accent)]" />
               <span>{t("login.feat1")}</span>
             </div>
             <div className="flex items-center gap-2">
-              <LockKeyhole className="h-3.5 w-3.5 text-[var(--jb-purple-text)] shrink-0" />
+              <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-[var(--jb-purple-text)]" />
               <span>{t("login.feat2")}</span>
             </div>
             <div className="flex items-center gap-2">
-              <Terminal className="h-3.5 w-3.5 text-[var(--jb-success-text)] shrink-0" />
+              <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--jb-success-text)]" />
               <span>{t("login.feat3")}</span>
             </div>
           </div>
@@ -116,7 +116,7 @@ export default function LoginPage() {
 
         <div className="p-2 md:col-span-3">
           <CardHeader className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-mono text-[var(--jb-accent)]">
+            <div className="flex items-center gap-2 font-mono text-xs text-[var(--jb-accent)]">
               <Shield className="h-4 w-4" />
               <span>{t("login.welcome")}</span>
             </div>

@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { apiRequest, configureUnauthorizedHandler } from "@/lib/api/client";
 import type { AccountView, ClubView, RoleBinding } from "@/lib/api/types";
 
-interface BffSessionSnapshot {
+export interface BffSessionSnapshot {
   authenticated: boolean;
   account?: AccountView;
   roles?: RoleBinding[];
@@ -38,9 +38,25 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [session, setSession] = useState<ActiveSessionState | null>(null);
+function toActiveSession(snap?: BffSessionSnapshot | null): ActiveSessionState | null {
+  if (!snap?.authenticated || !snap.account || !snap.roles) return null;
+  return {
+    account: snap.account,
+    roles: snap.roles,
+    activeClubId: snap.activeClubId ?? snap.roles.find((r) => r.club_id)?.club_id ?? "",
+  };
+}
+
+export function AuthProvider({
+  children,
+  initialSession,
+}: {
+  children: React.ReactNode;
+  initialSession?: BffSessionSnapshot | null;
+}) {
+  const hasInitialSession = Boolean(initialSession?.authenticated && initialSession.account && initialSession.roles);
+  const [ready, setReady] = useState(hasInitialSession);
+  const [session, setSession] = useState<ActiveSessionState | null>(() => toActiveSession(initialSession));
   const [discoveredClubs, setDiscoveredClubs] = useState<ClubView[]>([]);
 
   const clearClientSession = useCallback(() => {
@@ -55,19 +71,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearClientSession]);
 
   useEffect(() => {
+    if (hasInitialSession) {
+      return;
+    }
     let cancelled = false;
     apiRequest<BffSessionSnapshot>("/api/auth/session", { skipAuth: true })
       .then((snap) => {
         if (cancelled) return;
-        if (snap.authenticated && snap.account && snap.roles) {
-          setSession({
-            account: snap.account,
-            roles: snap.roles,
-            activeClubId: snap.activeClubId ?? snap.roles.find((r) => r.club_id)?.club_id ?? "",
-          });
-        } else {
-          setSession(null);
-        }
+        setSession(toActiveSession(snap));
       })
       .catch(() => {
         if (!cancelled) setSession(null);
@@ -78,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasInitialSession]);
 
   const isSuperAdmin = useMemo(
     () => Boolean(session?.roles.some((r) => r.role_code === "SUPER_ADMIN" && !r.club_id)),

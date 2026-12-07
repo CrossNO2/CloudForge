@@ -106,6 +106,19 @@ const enMessages = {
   "members.col.actions": "Actions",
   "members.empty": "No matching members found",
   "members.historyBtn": "History / Status",
+  "members.detailBtn": "Details",
+  "members.detail.back": "Back to Members",
+  "members.detail.profileTitle": "Member Profile",
+  "members.detail.editTitle": "Edit Profile",
+  "members.detail.saveProfile": "Save Changes",
+  "members.detail.saving": "Saving...",
+  "members.detail.saved": "Member profile updated.",
+  "members.detail.orgTitle": "Organization History",
+  "members.detail.notFound": "Member not found in current club scope.",
+  "members.detail.gender": "Gender",
+  "members.detail.hometown": "Hometown",
+  "members.detail.dob": "Date of Birth",
+  "members.detail.joinedAt": "Joined At",
   "members.addTitle": "Add Member",
   "members.addDesc": "Validates unique member_code in club scope",
   "members.form.code": "Member Code",
@@ -379,6 +392,19 @@ const viMessages: Record<TranslationKey, string> = {
   "members.col.actions": "Thao tác",
   "members.empty": "Không tìm thấy thành viên phù hợp",
   "members.historyBtn": "Lịch sử / Trạng thái",
+  "members.detailBtn": "Chi tiết",
+  "members.detail.back": "Quay lại danh sách",
+  "members.detail.profileTitle": "Hồ sơ thành viên",
+  "members.detail.editTitle": "Cập nhật hồ sơ",
+  "members.detail.saveProfile": "Lưu thay đổi",
+  "members.detail.saving": "Đang lưu...",
+  "members.detail.saved": "Đã cập nhật hồ sơ thành viên.",
+  "members.detail.orgTitle": "Lịch sử tổ chức",
+  "members.detail.notFound": "Không tìm thấy thành viên trong phạm vi CLB hiện tại.",
+  "members.detail.gender": "Giới tính",
+  "members.detail.hometown": "Quê quán",
+  "members.detail.dob": "Ngày sinh",
+  "members.detail.joinedAt": "Ngày gia nhập",
   "members.addTitle": "Thêm thành viên mới",
   "members.addDesc": "Kiểm tra duy nhất mã thành viên trong phạm vi CLB",
   "members.form.code": "Mã thành viên",
@@ -558,14 +584,14 @@ interface LocaleContextValue {
 }
 
 const LocaleContext = createContext<LocaleContextValue>({
-  locale: "en",
+  locale: "vi",
   setLocale: () => {},
   toggleLocale: () => {},
-  t: (key) => enMessages[key],
+  t: (key) => viMessages[key],
 });
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
+  const [locale, setLocaleState] = useState<Locale>("vi");
 
   useEffect(() => {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
@@ -574,10 +600,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.lang = stored;
       return;
     }
-    const browserVi = window.navigator.language?.toLowerCase().startsWith("vi");
-    const detected: Locale = browserVi ? "vi" : "en";
-    setLocaleState(detected);
-    document.documentElement.lang = detected;
+    document.documentElement.lang = "vi";
   }, []);
 
   const setLocale = useCallback((next: Locale) => {

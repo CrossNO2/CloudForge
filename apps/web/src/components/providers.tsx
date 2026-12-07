@@ -3,10 +3,16 @@
 import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/ui/theme-provider";
-import { AuthProvider } from "@/lib/auth/session";
+import { AuthProvider, type BffSessionSnapshot } from "@/lib/auth/session";
 import { LocaleProvider } from "@/lib/i18n/locale";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialSession,
+}: {
+  children: React.ReactNode;
+  initialSession?: BffSessionSnapshot | null;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -23,7 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider initialSession={initialSession}>{children}</AuthProvider>
         </ThemeProvider>
       </LocaleProvider>
     </QueryClientProvider>

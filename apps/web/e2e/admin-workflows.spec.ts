@@ -8,7 +8,9 @@ const CONFLICT_ID = "55555555-5555-4555-8555-555555555555";
 const MEMBER_ID = "66666666-6666-4666-8666-666666666666";
 
 test.describe("ClubHub Admin Console Workflows", () => {
-  test("CLUB_ADMIN logs in, inspects dashboard, creates member, and completes sync workflow", async ({ page }) => {
+  test("CLUB_ADMIN logs in (VI default), inspects dashboard, creates & edits member detail, and completes sync workflow", async ({
+    page,
+  }) => {
     const membersList = [
       {
         id: MEMBER_ID,
@@ -16,6 +18,8 @@ test.describe("ClubHub Admin Console Workflows", () => {
         member_code: "CF001",
         full_name: "Nguyen Van A",
         email: "a.club@hau.edu.vn",
+        phone: "0901234567",
+        hometown: "Ha Noi",
         status: "ACTIVE",
         missing_from_source: false,
         created_at: new Date().toISOString(),
@@ -111,6 +115,69 @@ test.describe("ClubHub Admin Console Workflows", () => {
         });
       }
 
+      if (url.endsWith(`/clubs/${CLUB_ID}/members/${MEMBER_ID}/status-history`) && method === "GET") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                id: "99999999-9999-4999-8999-999999999999",
+                club_id: CLUB_ID,
+                member_id: MEMBER_ID,
+                from_status: null,
+                to_status: "ACTIVE",
+                reason: "Initial registration",
+                changed_by_account_id: adminAccount.id,
+                changed_at: new Date().toISOString(),
+              },
+            ],
+          }),
+        });
+      }
+
+      if (url.endsWith(`/clubs/${CLUB_ID}/members/${MEMBER_ID}/organization-history`) && method === "GET") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            club_id: CLUB_ID,
+            member_id: MEMBER_ID,
+            department_assignments: [
+              {
+                id: "abababab-abab-4bab-8bab-abababababab",
+                department_id: DEPT_ART_ID,
+                start_date: new Date().toISOString(),
+              },
+            ],
+            position_appointments: [],
+          }),
+        });
+      }
+
+      if (url.endsWith(`/clubs/${CLUB_ID}/members/${MEMBER_ID}`) && method === "GET") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(membersList[0]),
+        });
+      }
+
+      if (url.endsWith(`/clubs/${CLUB_ID}/members/${MEMBER_ID}`) && method === "PATCH") {
+        const body = req.postDataJSON() as { full_name?: string; hometown?: string };
+        membersList[0] = {
+          ...membersList[0],
+          full_name: body.full_name ?? membersList[0].full_name,
+          hometown: body.hometown ?? membersList[0].hometown,
+          updated_at: new Date().toISOString(),
+        };
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(membersList[0]),
+        });
+      }
+
       if (url.includes(`/clubs/${CLUB_ID}/members`) && method === "GET") {
         return route.fulfill({
           status: 200,
@@ -131,6 +198,8 @@ test.describe("ClubHub Admin Console Workflows", () => {
           member_code: body.member_code,
           full_name: body.full_name,
           email: body.email ?? "",
+          phone: "",
+          hometown: "",
           status: "ACTIVE",
           missing_from_source: false,
           created_at: new Date().toISOString(),
@@ -254,9 +323,10 @@ test.describe("ClubHub Admin Console Workflows", () => {
     });
 
     await page.goto("/login");
-    await page.getByLabel("Admin Email").fill("admin@clubhub.edu");
-    await page.getByLabel("Password").fill("SecureAdminPass123!");
-    await page.getByRole("button", { name: "Sign in to Admin Console" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    await page.getByLabel("Email quản trị").fill("admin@clubhub.edu");
+    await page.getByLabel("Mật khẩu").fill("SecureAdminPass123!");
+    await page.getByRole("button", { name: "Đăng nhập vào Admin Console" }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
     // Zero-token-storage invariant: browser localStorage must never store JWTs or refresh tokens.
@@ -266,19 +336,28 @@ test.describe("ClubHub Admin Console Workflows", () => {
     await expect(page.getByText("80.0%")).toBeVisible();
     await expect(page.getByText("Ban My Thuat").first()).toBeVisible();
 
-    // Navigate to Members & test Zod validation + creation
-    await page.getByRole("link", { name: "Members" }).click();
+    // Navigate to Members & test creation
+    await page.getByRole("link", { name: "Thành viên" }).click();
     await expect(page).toHaveURL(/\/members$/);
     await expect(page.getByText("CF001")).toBeVisible();
 
-    await page.getByLabel("Member Code").fill("CF002");
-    await page.getByLabel("Full Name").fill("Tran Thi B");
+    await page.getByLabel("Mã thành viên").fill("CF002");
+    await page.getByLabel("Họ và tên").fill("Tran Thi B");
     await page.getByLabel("Email").fill("b@hau.edu.vn");
-    await page.getByRole("button", { name: "Create Member" }).click();
+    await page.getByRole("button", { name: "Tạo thành viên" }).click();
     await expect(page.getByText("CF002")).toBeVisible();
 
+    // Navigate to Member Detail /members/[memberId] and verify profile + org history + inline edit
+    await page.getByRole("link", { name: "Chi tiết" }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/members/${MEMBER_ID}$`));
+    await expect(page.getByText("Hồ sơ thành viên")).toBeVisible();
+    await expect(page.getByText("Lịch sử tổ chức")).toBeVisible();
+    await page.getByLabel("Quê quán").fill("Hai Phong");
+    await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+    await expect(page.getByText("Đã cập nhật hồ sơ thành viên.")).toBeVisible();
+
     // Navigate to Spreadsheet Sync & resolve conflict -> confirm
-    await page.getByRole("link", { name: "Spreadsheet Sync" }).click();
+    await page.getByRole("link", { name: "Đồng bộ bảng tính" }).click();
     await expect(page).toHaveURL(/\/sync$/);
     await page.getByLabel("Select Data Source").selectOption(SOURCE_ID);
     await page.locator('input[type="file"]').setInputFiles({
@@ -286,11 +365,11 @@ test.describe("ClubHub Admin Console Workflows", () => {
       mimeType: "text/csv",
       buffer: Buffer.from("MSSV,Ho Ten,Email\nCF001,Nguyen Van A,a.new@hau.edu.vn\n"),
     });
-    await page.getByRole("button", { name: "Upload & Preview" }).click();
-    await expect(page.getByText("Detected Conflicts")).toBeVisible();
-    await page.getByRole("button", { name: "Keep ClubHub" }).click();
-    await page.getByRole("button", { name: "Confirm Sync" }).click();
-    await expect(page.getByText("Sync run confirmed: status COMPLETED.")).toBeVisible();
+    await page.getByRole("button", { name: "Tải lên & Xem trước" }).click();
+    await expect(page.getByText("Xung đột phát hiện")).toBeVisible();
+    await page.getByRole("button", { name: "Giữ ClubHub" }).click();
+    await page.getByRole("button", { name: "Xác nhận đồng bộ" }).click();
+    await expect(page.getByText("Đã xác nhận đồng bộ: trạng thái COMPLETED.")).toBeVisible();
   });
 
   test("DEPARTMENT_LEADER sees scoped navigation and is denied Audit Logs", async ({ page }) => {
@@ -342,7 +421,16 @@ test.describe("ClubHub Admin Console Workflows", () => {
             club_id: CLUB_ID,
             scoped_department_id: DEPT_ART_ID,
             generated_at: new Date().toISOString(),
-            members: { total: 15, active: 15, inactive: 0, alumni: 0, on_leave: 0, suspended: 0, rejoined: 0, missing_from_source: 0 },
+            members: {
+              total: 15,
+              active: 15,
+              inactive: 0,
+              alumni: 0,
+              on_leave: 0,
+              suspended: 0,
+              rejoined: 0,
+              missing_from_source: 0,
+            },
             department_breakdown: [],
             university_cohorts: [],
             club_cohorts: [],
@@ -356,20 +444,22 @@ test.describe("ClubHub Admin Console Workflows", () => {
     });
 
     await page.goto("/login");
-    await page.getByLabel("Admin Email").fill("leader@clubhub.edu");
-    await page.getByLabel("Password").fill("LeaderPass123!");
-    await page.getByRole("button", { name: "Sign in to Admin Console" }).click();
+    await page.getByLabel("Email quản trị").fill("leader@clubhub.edu");
+    await page.getByLabel("Mật khẩu").fill("LeaderPass123!");
+    await page.getByRole("button", { name: "Đăng nhập vào Admin Console" }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByText(`Department Scoped: ${DEPT_ART_ID}`)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Audit Logs" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Spreadsheet Sync" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Nhật ký kiểm toán" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Đồng bộ bảng tính" })).toHaveCount(0);
 
     await page.goto("/audit-logs");
-    await expect(page.getByText("Access Denied")).toBeVisible();
+    await expect(page.getByText("Từ chối truy cập")).toBeVisible();
   });
 
-  test("User can toggle Vietnamese/English language and Dark/Light color theme", async ({ page }) => {
+  test("User can toggle Vietnamese (default) / English language and Dark / Light color theme", async ({
+    page,
+  }) => {
     await page.route("**/api/auth/session", async (route) => {
       return route.fulfill({
         status: 200,
@@ -379,22 +469,24 @@ test.describe("ClubHub Admin Console Workflows", () => {
     });
     await page.goto("/login");
 
-    // Default html has dark class and en locale
+    // Default html has dark class and vi locale
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-    await expect(page.getByRole("button", { name: "Sign in to Admin Console" })).toBeVisible();
-
-    // Toggle to Vietnamese
-    await page.getByRole("button", { name: "Toggle language" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
     await expect(page.getByRole("button", { name: "Đăng nhập vào Admin Console" })).toBeVisible();
 
-    // Toggle to Light mode
+    // Toggle to English & Light mode
+    await page.getByRole("button", { name: "Toggle language" }).click();
+    await expect(page.getByRole("button", { name: "Sign in to Admin Console" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
     await page.getByRole("button", { name: "Toggle color theme" }).click();
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 
-    // Toggle back to English + Dark mode
+    // Toggle back to Vietnamese & Dark mode
     await page.getByRole("button", { name: "Toggle language" }).click();
     await page.getByRole("button", { name: "Toggle color theme" }).click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-    await expect(page.getByRole("button", { name: "Sign in to Admin Console" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    await expect(page.getByRole("button", { name: "Đăng nhập vào Admin Console" })).toBeVisible();
   });
 });

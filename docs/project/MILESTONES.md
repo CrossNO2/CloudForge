@@ -30,7 +30,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
-| `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `NOT_STARTED` | — |
+| `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `VERIFIED` | Slice 1 (`994dbad`) + Slice 2 (local) |
 | `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `NOT_STARTED` | — |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `NOT_STARTED` | — |
@@ -121,7 +121,10 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### FE2 — Next.js BFF Security, HttpOnly Cookie Sessions & Server Components
 - **Objective**: Replace browser `localStorage` tokens and static build-time `next.config.ts rewrites()` with stateful Next.js BFF Route Handlers (`/api/auth/*`, allowlisted runtime `/api/v1/[...resource]`), `HttpOnly` `sid` cookies backed by Redis/Valkey (`ADR-0004`), single-flight refresh locking, CSRF protection, Server Components for dashboard layout/initial reads, feature-based module organization (`src/features/*`), `POST /api/v1/auth/logout-all` on `identity-service`, and Vietnamese (`VI`) default UI (keeping `VI/EN` and `Dark/Light` switchers).
-- **Dependencies**: `FE1`, `M10`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Slice 1 (`994dbad`): Implemented Redis `SessionStore`, single-flight refresh locking, `HttpOnly` `sid` + CSRF cookies, `/api/auth/{login,logout,logout-all,refresh,session}` + `/api/v1/[...resource]` allowlisted proxy, runtime env config, and `identity-service` `logout-all`.
+  - Slice 2: Added server session/fetch helpers (`server-session.ts`), hydrated `AuthProvider` via SSR `RootLayout`, organized `(auth)`/`(dashboard)` route groups + Server Component initial data loading + `src/features/*` modules, added `/members/[memberId]` detail/edit/history view, and switched default UI locale to Vietnamese (`VI`). Verified via `npm run build`, `npm run typecheck`, `npx playwright test` (3/3), Docker `web` rebuild (`healthy`), and live SSR checks.
+- **Dependencies**: `FE1`, `M10`. | **Status**: `VERIFIED`
 
 ### FE3 — OpenAPI Typegen, Vitest Suite & Security E2E Gates
 - **Objective**: Complete full OpenAPI 3.1 request/response schemas in [openapi.yaml](../api-contracts/openapi.yaml), generate TypeScript contracts via `openapi-typescript`, establish Vitest unit/component tests (CSRF, cookies, single-flight refresh lock, forms/tables), and expand Playwright E2E to all 10 core workflows plus security checks (zero `localStorage` tokens, `HttpOnly` cookie flags, CSRF rejection, RBAC isolation).
