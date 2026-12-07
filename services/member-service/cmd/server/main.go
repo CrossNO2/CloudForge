@@ -65,7 +65,8 @@ func run() error {
 	}
 	memberService := member.NewService(pool, logger)
 	memberHandler := httpapi.NewMemberHandler(memberService, logger)
-	syncService := clubsSync.NewService(pool, logger)
+	sheetsFetcher := clubsSync.NewHTTPGoogleSheetsFetcher(cfg.GoogleSheetsBaseURL, cfg.GoogleSheetsAPIKey, cfg.GoogleSheetsBearerToken, nil)
+	syncService := clubsSync.NewService(pool, logger).WithSheetsFetcher(sheetsFetcher)
 	syncHandler := httpapi.NewSyncHandler(syncService, logger)
 
 	srv := &http.Server{

@@ -32,6 +32,8 @@ var (
 	ErrIdempotencyRequired = errors.New("Idempotency-Key header is required")
 	// ErrUnresolvedConflicts indicates a sync run still has OPEN conflicts blocking confirmation.
 	ErrUnresolvedConflicts = errors.New("sync run has unresolved conflicts")
+	// ErrExternalSource indicates an upstream Google Sheets API failure or missing credentials.
+	ErrExternalSource = errors.New("external Google Sheets source error")
 )
 
 var allowedTargetFields = map[string]bool{
@@ -176,8 +178,9 @@ type detectedFieldConflict struct {
 
 // Service implements spreadsheet data sources, preview/confirm imports, conflicts, and audit logging.
 type Service struct {
-	pool   *pgxpool.Pool
-	logger *slog.Logger
+	pool          *pgxpool.Pool
+	logger        *slog.Logger
+	sheetsFetcher GoogleSheetsFetcher
 }
 
 // NewService constructs a spreadsheet sync Service.
@@ -186,6 +189,70 @@ func NewService(pool *pgxpool.Pool, logger *slog.Logger) *Service {
 		pool:   pool,
 		logger: logger,
 	}
+}
+
+// WithSheetsFetcher attaches a GoogleSheetsFetcher for live or mocked M5 sheet previews.
+func (s *Service) WithSheetsFetcher(fetcher GoogleSheetsFetcher) *Service {
+	s.sheetsFetcher = fetcher
+	return s
+}
+
+// PreviewGoogleSheetInput identifies a configured GOOGLE_SHEETS source and optional overrides.
+type PreviewGoogleSheetInput struct {
+	DataSourceID  uuid.UUID
+	SpreadsheetID *string
+	SheetRange    string
+}
+
+// PreviewGoogleSheet fetches rows from Google Sheets API and runs the existing Stage A/B preview classifier.
+func (s *Service) PreviewGoogleSheet(ctx context.Context, actor *auth.AccessClaims, clubID uuid.UUID, input PreviewGoogleSheetInput) (SyncRunDetailView, error) {
+	if actor == nil || !actor.HasClubWideAccess(clubID) {
+		return SyncRunDetailView{}, ErrForbidden
+	}
+	if s.sheetsFetcher == nil {
+		return SyncRunDetailView{}, fmt.Errorf("%w: Google Sheets fetcher is not configured", ErrExternalSource)
+	}
+
+	q := sqlc.New(s.pool)
+	source, err := q.GetDataSourceByID(ctx, sqlc.GetDataSourceByIDParams{
+		ClubID: clubID,
+		ID:     input.DataSourceID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return SyncRunDetailView{}, ErrNotFound
+		}
+		return SyncRunDetailView{}, fmt.Errorf("get data source: %w", err)
+	}
+	if source.SourceType != "GOOGLE_SHEETS" {
+		return SyncRunDetailView{}, fmt.Errorf("%w: data source must have source_type GOOGLE_SHEETS", ErrBadRequest)
+	}
+	if source.Status != "ACTIVE" {
+		return SyncRunDetailView{}, fmt.Errorf("%w: data source is not active", ErrConflict)
+	}
+
+	spreadsheetID := ""
+	if input.SpreadsheetID != nil && strings.TrimSpace(*input.SpreadsheetID) != "" {
+		spreadsheetID = strings.TrimSpace(*input.SpreadsheetID)
+	} else if source.ExternalResourceID.Valid {
+		spreadsheetID = strings.TrimSpace(source.ExternalResourceID.String)
+	}
+
+	sheetRange, err := normalizeSheetRange(input.SheetRange)
+	if err != nil {
+		return SyncRunDetailView{}, err
+	}
+
+	values, err := s.sheetsFetcher.FetchSheetValues(ctx, spreadsheetID, sheetRange)
+	if err != nil {
+		return SyncRunDetailView{}, err
+	}
+
+	parsed, err := BuildParsedFileFromSheetValues(spreadsheetID, sheetRange, values)
+	if err != nil {
+		return SyncRunDetailView{}, err
+	}
+	return s.PreviewImport(ctx, actor, clubID, input.DataSourceID, parsed)
 }
 
 // CreateSource registers a data source and optional column mappings for a club.

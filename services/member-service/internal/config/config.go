@@ -9,12 +9,15 @@ import (
 
 // Config holds runtime configuration for member-service.
 type Config struct {
-	AppEnv          string
-	Port            int
-	DatabaseURL     string
-	JWTSecret       string
-	LogLevel        string
-	ShutdownTimeout time.Duration
+	AppEnv                  string
+	Port                    int
+	DatabaseURL             string
+	JWTSecret               string
+	LogLevel                string
+	ShutdownTimeout         time.Duration
+	GoogleSheetsAPIKey      string
+	GoogleSheetsBearerToken string
+	GoogleSheetsBaseURL     string
 }
 
 // Load reads configuration from environment variables with safe local defaults.
@@ -41,12 +44,15 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		AppEnv:          envString("APP_ENV", "local"),
-		Port:            port,
-		DatabaseURL:     dbURL,
-		JWTSecret:       jwtSecret,
-		LogLevel:        envString("LOG_LEVEL", "info"),
-		ShutdownTimeout: shutdownTimeout,
+		AppEnv:                  envString("APP_ENV", "local"),
+		Port:                    port,
+		DatabaseURL:             dbURL,
+		JWTSecret:               jwtSecret,
+		LogLevel:                envString("LOG_LEVEL", "info"),
+		ShutdownTimeout:         shutdownTimeout,
+		GoogleSheetsAPIKey:      os.Getenv("GOOGLE_SHEETS_API_KEY"),
+		GoogleSheetsBearerToken: os.Getenv("GOOGLE_SHEETS_BEARER_TOKEN"),
+		GoogleSheetsBaseURL:     envString("GOOGLE_SHEETS_BASE_URL", "https://sheets.googleapis.com"),
 	}, nil
 }
 

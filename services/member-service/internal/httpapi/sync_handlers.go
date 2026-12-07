@@ -49,6 +49,12 @@ type resolveConflictRequest struct {
 	ResolutionStatus string `json:"resolution_status" validate:"required,oneof=KEEP_CLUBHUB USE_SOURCE IGNORED"`
 }
 
+type previewGoogleSheetRequest struct {
+	DataSourceID  uuid.UUID `json:"data_source_id" validate:"required"`
+	SpreadsheetID *string   `json:"spreadsheet_id" validate:"omitempty,max=128"`
+	SheetRange    string    `json:"sheet_range" validate:"omitempty,max=100"`
+}
+
 // CreateSource handles POST /api/v1/clubs/{club_id}/sync/sources.
 func (h *SyncHandler) CreateSource(w http.ResponseWriter, r *http.Request) {
 	claims, clubID, ok := extractAuthAndClub(w, r)
@@ -139,6 +145,28 @@ func (h *SyncHandler) PreviewImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	detail, err := h.service.PreviewImport(r.Context(), claims, clubID, dataSourceID, parsed)
+	if err != nil {
+		h.handleServiceError(w, r, err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, detail)
+}
+
+// PreviewGoogleSheet handles POST /api/v1/clubs/{club_id}/sync/google-sheets/preview.
+func (h *SyncHandler) PreviewGoogleSheet(w http.ResponseWriter, r *http.Request) {
+	claims, clubID, ok := extractAuthAndClub(w, r)
+	if !ok {
+		return
+	}
+	var req previewGoogleSheetRequest
+	if !decodeAndValidate(w, r, h.validate, &req) {
+		return
+	}
+	detail, err := h.service.PreviewGoogleSheet(r.Context(), claims, clubID, clubsSync.PreviewGoogleSheetInput{
+		DataSourceID:  req.DataSourceID,
+		SpreadsheetID: req.SpreadsheetID,
+		SheetRange:    req.SheetRange,
+	})
 	if err != nil {
 		h.handleServiceError(w, r, err)
 		return
@@ -277,6 +305,8 @@ func (h *SyncHandler) handleServiceError(w http.ResponseWriter, r *http.Request,
 		WriteError(w, r, http.StatusBadRequest, "BAD_REQUEST", err.Error())
 	case errors.Is(err, clubsSync.ErrConflict), errors.Is(err, clubsSync.ErrUnresolvedConflicts):
 		WriteError(w, r, http.StatusConflict, "RESOURCE_CONFLICT", err.Error())
+	case errors.Is(err, clubsSync.ErrExternalSource):
+		WriteError(w, r, http.StatusBadGateway, "EXTERNAL_SOURCE_ERROR", err.Error())
 	default:
 		h.logger.ErrorContext(r.Context(), "sync request failed",
 			slog.String("request_id", RequestIDFromContext(r.Context())),
