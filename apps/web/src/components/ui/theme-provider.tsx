@@ -13,17 +13,17 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
+  theme: "light",
   setTheme: () => {},
   toggleTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<JbTheme>("dark");
+  const [theme, setThemeState] = useState<JbTheme>("light");
 
   useEffect(() => {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const initial: JbTheme = stored === "light" || stored === "dark" ? stored : "dark";
+    const initial: JbTheme = stored === "light" || stored === "dark" ? stored : "light";
     setThemeState(initial);
     document.documentElement.classList.toggle("dark", initial === "dark");
   }, []);

@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Languages, Layers, LockKeyhole, Moon, Shield, Sun, Terminal } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Languages, Layers, LockKeyhole, Moon, Shield, Sun, Terminal } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/session";
 import { useLocale } from "@/lib/i18n/locale";
@@ -58,6 +59,15 @@ export function LoginView() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--jb-canvas)] px-4 py-8">
+      <div className="absolute top-4 left-4">
+        <Link
+          href="/"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--jb-border)] bg-[var(--jb-chrome)] px-3 text-xs font-medium text-[var(--jb-text-secondary)] hover:bg-[var(--jb-hover)] hover:text-[var(--jb-text)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{locale === "vi" ? "Trang chủ" : "Home"}</span>
+        </Link>
+      </div>
       <div className="absolute top-4 right-4 flex items-center gap-2">
         <button
           type="button"

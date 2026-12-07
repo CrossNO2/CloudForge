@@ -19,14 +19,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ClubHub Admin — CloudForge IDE Console",
-  description: "JetBrains-inspired club operations console powered by Go microservices and Next.js App Router",
+  title: "ClubHub — Nền tảng quản trị CLB sinh viên",
+  description: "Nền tảng quản trị thành viên, phân ban, sự kiện và điểm danh dành cho Câu lạc bộ sinh viên",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const serverSession = await getServerSession();
   return (
-    <html lang="vi" className={`${inter.variable} ${jetbrainsMono.variable} dark`} suppressHydrationWarning>
+    <html lang="vi" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <Providers initialSession={serverSession?.snapshot ?? null}>{children}</Providers>
       </body>
