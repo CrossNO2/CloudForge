@@ -166,9 +166,9 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 
 | ID | Workstream | Phase | Target | Dependencies | Status |
 |---|---|---|---|---|---|
-| `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `VERIFIED` |
-| `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `VERIFIED` |
-| `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `NOT_STARTED` |
+| `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `ACCEPTED` |
+| `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `ACCEPTED` |
+| `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `VERIFIED` |
 | `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `NOT_STARTED` |
 | `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `NOT_STARTED` |
 | `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `NOT_STARTED` |
@@ -179,18 +179,22 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 - **Objective**: Establish repeatable LLM usage guidelines, prompt/context templates, verification checklists, and evaluation examples.
 - **Progress**:
   - Added [LLM_ENGINEERING_GUIDELINES.md](../ai/LLM_ENGINEERING_GUIDELINES.md), 3 structured prompt/context templates (`docs/ai/templates/{feature-implementation,pr-security-review,debugging-rca}.prompt.md`), and [baseline-examples.md](../ai/evals/baseline-examples.md).
-- **Dependencies**: Slice A0, `FE2`, `FE3`. | **Status**: `VERIFIED`
+- **Dependencies**: Slice A0, `FE2`, `FE3`. | **Status**: `ACCEPTED` (`3dbc239`)
 
 ### AI-02 — Agent Skills Engineering
 - **Objective**: Build version-controlled repository skills in `skills/` (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) with schema checks and evaluation tasks.
 - **Progress**:
   - Created `skills/_schema/skill.schema.json`, pure Python 3.12 stdlib `skills/_scripts/validate_skills.py` + `test_validate_skills.py`, `skills/README.md`, and 4 repo-local skills (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) with references, templates, and 12 evaluation tasks.
   - Verified via `python skills/_scripts/validate_skills.py` (`4` skills validated, `12/12` eval routing matches, `0` errors, `0` broken links) and `python -m unittest discover -s skills/_scripts -v` (`3` passed).
-- **Dependencies**: `AI-01`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-01`. | **Status**: `ACCEPTED` (`3dbc239`)
 
 ### AI-03 — MCP Engineering
 - **Objective**: Implement controlled read-only MCP servers (`mcp-repo-reader`, `mcp-postgres-inspector`) using the official Python `mcp` SDK with allowlists, read-only DB role enforcement, timeouts, and negative security tests.
-- **Dependencies**: `AI-01`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Built `services/mcp-servers/` (`mcp 2.3.0` `MCPServer` over `stdio`) with shared `common/` secret redaction, `<untrusted_tool_output>` framing, and `stderr` JSON audit logger.
+  - Implemented `repo_reader` (`list_files`, `read_file_range`, `search_code`, `git_status_diff`, `repo://readme` with `REPO_ROOT` confinement and `.env*`/key blocking) and `postgres_inspector` (`list_tables`, `describe_table`, `get_migration_versions`, `explain_select_query` with SQL keyword/comment/DB allowlist + Postgres `default_transaction_read_only=on` & `statement_timeout=3000`).
+  - Verified with `pytest -v` (`27 passed in 3.34s`, including negative security tests, live PostgreSQL `ReadOnlySqlTransaction` enforcement on `localhost:5433`, and real `stdio_client` MCP protocol tests).
+- **Dependencies**: `AI-01`. | **Status**: `VERIFIED`
 
 ### AI-04 — Multi-Agent Orchestration
 - **Objective**: Coordinate 3–4 core roles (`Architect`, `Backend/Frontend`, `QA & Security Reviewer`) with non-overlapping file ownership on a real ClubHub task, benchmarked against a Single-Agent baseline.

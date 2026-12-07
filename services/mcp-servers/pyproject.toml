@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudforge-mcp-servers"
+version = "0.1.0"
+description = "Controlled read-only MCP servers for CloudForge Hybrid AI Agent Hub (AI-03)"
+requires-python = ">=3.12"
+dependencies = [
+  "mcp>=2.0.0",
+  "pydantic>=2.10.0",
+  "psycopg[binary]>=3.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.25.0",
+]
+
+[tool.setuptools]
+packages = ["common", "repo_reader", "postgres_inspector"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
