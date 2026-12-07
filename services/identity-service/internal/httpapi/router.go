@@ -56,6 +56,7 @@ func NewRouter(logger *slog.Logger, db Pinger, tokens *auth.TokenManager, authHa
 				authRouter.Group(func(protected chi.Router) {
 					protected.Use(Authenticate(tokens))
 					protected.Post("/logout", authHandler.Logout)
+					protected.Post("/logout-all", authHandler.LogoutAll)
 					protected.Get("/me", authHandler.Me)
 				})
 			})

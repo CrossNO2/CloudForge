@@ -70,6 +70,18 @@ func (q *Queries) RevokeAccountSessionByFamily(ctx context.Context, tokenFamilyI
 	return err
 }
 
+const revokeAllAccountSessions = `-- name: RevokeAllAccountSessions :exec
+UPDATE account_sessions
+SET revoked_at = NOW()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeAllAccountSessions(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllAccountSessions, accountID)
+	return err
+}
+
 const touchAccountSession = `-- name: TouchAccountSession :exec
 UPDATE account_sessions
 SET last_seen_at = NOW()

@@ -29,6 +29,8 @@ type Querier interface {
 	ResetFailedLogin(ctx context.Context, id uuid.UUID) error
 	RevokeAccountRole(ctx context.Context, arg RevokeAccountRoleParams) (int64, error)
 	RevokeAccountSessionByFamily(ctx context.Context, tokenFamilyID uuid.UUID) error
+	RevokeAllAccountSessions(ctx context.Context, accountID uuid.UUID) error
+	RevokeAllRefreshTokensForAccount(ctx context.Context, accountID uuid.UUID) error
 	RevokeRefreshTokenByHash(ctx context.Context, arg RevokeRefreshTokenByHashParams) (int64, error)
 	RevokeRefreshTokenFamily(ctx context.Context, tokenFamilyID uuid.UUID) error
 	RevokeRefreshTokenWithReplacement(ctx context.Context, arg RevokeRefreshTokenWithReplacementParams) (int64, error)

@@ -326,6 +326,35 @@ func TestIdentityV3EndToEndAcceptance(t *testing.T) {
 		t.Fatalf("refresh after logout status = %d, want 401", rec.Code)
 	}
 
+	// Logout-all test: two active sessions for superAdmin -> logout-all -> both refresh tokens fail 401
+	var superSess2 auth.AuthResult
+	rec = doJSONRequest(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"email":    superEmail,
+		"password": password,
+	}, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second superAdmin login status = %d, want 200", rec.Code)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &superSess2); err != nil {
+		t.Fatalf("unmarshal superSess2: %v", err)
+	}
+	rec = doJSONRequest(t, router, http.MethodPost, "/api/v1/auth/logout-all", nil, superSess2.AccessToken)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("logout-all status = %d, want 204", rec.Code)
+	}
+	rec = doJSONRequest(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+		"refresh_token": superLogin.RefreshToken,
+	}, "")
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh session 1 after logout-all status = %d, want 401", rec.Code)
+	}
+	rec = doJSONRequest(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+		"refresh_token": superSess2.RefreshToken,
+	}, "")
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh session 2 after logout-all status = %d, want 401", rec.Code)
+	}
+
 	// AC4: Login lockout after 3 failed attempts -> 429 even with correct password
 	for i := 1; i <= 2; i++ {
 		rec = doJSONRequest(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{

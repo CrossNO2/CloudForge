@@ -23,28 +23,48 @@ test.describe("ClubHub Admin Console Workflows", () => {
       },
     ];
 
-    await page.route("**/api/v1/**", async (route) => {
+    let loggedIn = false;
+    const adminAccount = {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      email: "admin@clubhub.edu",
+      full_name: "Chu Nhiem CLB Ve",
+      status: "ACTIVE",
+      created_at: new Date().toISOString(),
+    };
+    const adminRoles = [{ role_code: "CLUB_ADMIN", club_id: CLUB_ID }];
+
+    await page.route("**/api/**", async (route) => {
       const req = route.request();
       const url = req.url();
       const method = req.method();
 
-      if (url.endsWith("/api/v1/auth/login") && method === "POST") {
+      if (url.endsWith("/api/auth/session") && method === "GET") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            loggedIn
+              ? { authenticated: true, account: adminAccount, roles: adminRoles, activeClubId: CLUB_ID }
+              : { authenticated: false },
+          ),
+        });
+      }
+
+      if (url.endsWith("/api/auth/login") && method === "POST") {
+        expect(req.headers()["x-requested-with"]).toBe("ClubHub-BFF");
+        loggedIn = true;
+        await page.context().addCookies([
+          { name: "clubhub_sid", value: "e2e-mock-sid", url: "http://127.0.0.1:3000", httpOnly: true, sameSite: "Lax" },
+          { name: "clubhub_csrf", value: "e2e-mock-csrf", url: "http://127.0.0.1:3000", httpOnly: false, sameSite: "Lax" },
+        ]);
         return route.fulfill({
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            access_token: "test-access-jwt",
-            refresh_token: "test-refresh-token",
-            token_type: "Bearer",
-            expires_in: 900,
-            account: {
-              id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              email: "admin@clubhub.edu",
-              full_name: "Chu Nhiem CLB Ve",
-              status: "ACTIVE",
-              created_at: new Date().toISOString(),
-            },
-            roles: [{ role_code: "CLUB_ADMIN", club_id: CLUB_ID }],
+            authenticated: true,
+            account: adminAccount,
+            roles: adminRoles,
+            activeClubId: CLUB_ID,
           }),
         });
       }
@@ -103,6 +123,7 @@ test.describe("ClubHub Admin Console Workflows", () => {
       }
 
       if (url.includes(`/clubs/${CLUB_ID}/members`) && method === "POST") {
+        expect(req.headers()["x-requested-with"]).toBe("ClubHub-BFF");
         const body = req.postDataJSON() as { member_code: string; full_name: string; email?: string };
         const created = {
           id: "77777777-7777-4777-8777-777777777777",
@@ -238,6 +259,9 @@ test.describe("ClubHub Admin Console Workflows", () => {
     await page.getByRole("button", { name: "Sign in to Admin Console" }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
+    // Zero-token-storage invariant: browser localStorage must never store JWTs or refresh tokens.
+    expect(await page.evaluate(() => window.localStorage.getItem("cloudforge_admin_session_v1"))).toBeNull();
+    expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
     await expect(page.getByText("42")).toBeVisible();
     await expect(page.getByText("80.0%")).toBeVisible();
     await expect(page.getByText("Ban My Thuat").first()).toBeVisible();
@@ -270,25 +294,43 @@ test.describe("ClubHub Admin Console Workflows", () => {
   });
 
   test("DEPARTMENT_LEADER sees scoped navigation and is denied Audit Logs", async ({ page }) => {
-    await page.route("**/api/v1/**", async (route) => {
+    let loggedIn = false;
+    const leaderAccount = {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      email: "leader@clubhub.edu",
+      full_name: "Truong Ban My Thuat",
+      status: "ACTIVE",
+      created_at: new Date().toISOString(),
+    };
+    const leaderRoles = [{ role_code: "DEPARTMENT_LEADER", club_id: CLUB_ID, department_id: DEPT_ART_ID }];
+
+    await page.route("**/api/**", async (route) => {
       const req = route.request();
-      if (req.url().endsWith("/api/v1/auth/login")) {
+      if (req.url().endsWith("/api/auth/session")) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            loggedIn
+              ? { authenticated: true, account: leaderAccount, roles: leaderRoles, activeClubId: CLUB_ID }
+              : { authenticated: false },
+          ),
+        });
+      }
+      if (req.url().endsWith("/api/auth/login")) {
+        loggedIn = true;
+        await page.context().addCookies([
+          { name: "clubhub_sid", value: "e2e-leader-sid", url: "http://127.0.0.1:3000", httpOnly: true, sameSite: "Lax" },
+          { name: "clubhub_csrf", value: "e2e-leader-csrf", url: "http://127.0.0.1:3000", httpOnly: false, sameSite: "Lax" },
+        ]);
         return route.fulfill({
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            access_token: "leader-jwt",
-            refresh_token: "leader-refresh",
-            token_type: "Bearer",
-            expires_in: 900,
-            account: {
-              id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-              email: "leader@clubhub.edu",
-              full_name: "Truong Ban My Thuat",
-              status: "ACTIVE",
-              created_at: new Date().toISOString(),
-            },
-            roles: [{ role_code: "DEPARTMENT_LEADER", club_id: CLUB_ID, department_id: DEPT_ART_ID }],
+            authenticated: true,
+            account: leaderAccount,
+            roles: leaderRoles,
+            activeClubId: CLUB_ID,
           }),
         });
       }
@@ -328,6 +370,13 @@ test.describe("ClubHub Admin Console Workflows", () => {
   });
 
   test("User can toggle Vietnamese/English language and Dark/Light color theme", async ({ page }) => {
+    await page.route("**/api/auth/session", async (route) => {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ authenticated: false }),
+      });
+    });
     await page.goto("/login");
 
     // Default html has dark class and en locale

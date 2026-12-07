@@ -500,6 +500,32 @@ func (s *Service) Logout(ctx context.Context, accountID uuid.UUID, rawRefreshTok
 	return nil
 }
 
+// LogoutAll revokes all active refresh tokens and sessions across every device for accountID.
+func (s *Service) LogoutAll(ctx context.Context, accountID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin logout-all tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	qtx := s.queries.WithTx(tx)
+
+	if err := qtx.RevokeAllRefreshTokensForAccount(ctx, accountID); err != nil {
+		return fmt.Errorf("revoke all refresh tokens: %w", err)
+	}
+	if err := qtx.RevokeAllAccountSessions(ctx, accountID); err != nil {
+		return fmt.Errorf("revoke all account sessions: %w", err)
+	}
+	if err := s.writeAudit(ctx, qtx, nil, &accountID, "LOGOUT_ALL", "ACCOUNT", &accountID, map[string]any{}); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit logout-all tx: %w", err)
+	}
+	return nil
+}
+
 // GetMe returns the account profile and active club/department role bindings.
 func (s *Service) GetMe(ctx context.Context, accountID uuid.UUID) (MeView, error) {
 	account, err := s.queries.GetAccountByID(ctx, accountID)

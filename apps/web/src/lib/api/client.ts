@@ -22,49 +22,25 @@ export class ApiError extends Error {
   }
 }
 
-export interface TokenStore {
-  getAccessToken: () => string | null;
-  getRefreshToken: () => string | null;
-  onTokensRefreshed: (accessToken: string, refreshToken: string) => void;
-  onUnauthorized: () => void;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function configureUnauthorizedHandler(handler: () => void): void {
+  unauthorizedHandler = handler;
 }
 
-let tokenStore: TokenStore | null = null;
-let refreshPromise: Promise<string | null> | null = null;
-
-export function configureApiTokenStore(store: TokenStore): void {
-  tokenStore = store;
-}
-
-async function tryRefreshAccessToken(): Promise<string | null> {
-  if (!tokenStore) return null;
-  const refreshToken = tokenStore.getRefreshToken();
-  if (!refreshToken) return null;
-
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const res = await fetch("/api/v1/auth/refresh", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh_token: refreshToken }),
-        });
-        if (!res.ok) {
-          tokenStore?.onUnauthorized();
-          return null;
-        }
-        const data = (await res.json()) as { access_token: string; refresh_token: string };
-        tokenStore?.onTokensRefreshed(data.access_token, data.refresh_token);
-        return data.access_token;
-      } catch {
-        tokenStore?.onUnauthorized();
-        return null;
-      } finally {
-        refreshPromise = null;
-      }
-    })();
+function readCsrfTokenFromCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const cookies = document.cookie.split(";");
+  for (const part of cookies) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith("__Host-clubhub_csrf=")) {
+      return decodeURIComponent(trimmed.slice("__Host-clubhub_csrf=".length));
+    }
+    if (trimmed.startsWith("clubhub_csrf=")) {
+      return decodeURIComponent(trimmed.slice("clubhub_csrf=".length));
+    }
   }
-  return refreshPromise;
+  return null;
 }
 
 export async function apiRequest<T>(
@@ -73,6 +49,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { skipAuth = false, idempotencyKey, headers, ...rest } = init;
   const reqHeaders = new Headers(headers);
+  const method = (rest.method ?? "GET").toUpperCase();
 
   if (!(rest.body instanceof FormData) && !reqHeaders.has("Content-Type")) {
     reqHeaders.set("Content-Type", "application/json");
@@ -80,18 +57,25 @@ export async function apiRequest<T>(
   if (idempotencyKey) {
     reqHeaders.set("Idempotency-Key", idempotencyKey);
   }
-  if (!skipAuth && tokenStore?.getAccessToken()) {
-    reqHeaders.set("Authorization", `Bearer ${tokenStore.getAccessToken()}`);
+
+  reqHeaders.set("X-Requested-With", "ClubHub-BFF");
+
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const csrf = readCsrfTokenFromCookie();
+    if (csrf) {
+      reqHeaders.set("X-CSRF-Token", csrf);
+    }
   }
 
-  let res = await fetch(path, { ...rest, headers: reqHeaders });
+  const res = await fetch(path, {
+    ...rest,
+    method,
+    headers: reqHeaders,
+    credentials: "same-origin",
+  });
 
   if (res.status === 401 && !skipAuth) {
-    const newAccess = await tryRefreshAccessToken();
-    if (newAccess) {
-      reqHeaders.set("Authorization", `Bearer ${newAccess}`);
-      res = await fetch(path, { ...rest, headers: reqHeaders });
-    }
+    unauthorizedHandler?.();
   }
 
   if (res.status === 204) {
@@ -118,10 +102,9 @@ export async function apiRequest<T>(
   return parsed as T;
 }
 
-export function makeIdempotencyKey(prefix: string): string {
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}-${rand}`;
+export function makeIdempotencyKey(prefix = "clubhub"): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }

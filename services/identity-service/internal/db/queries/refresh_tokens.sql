@@ -46,3 +46,9 @@ UPDATE refresh_tokens
 SET revoked_at = NOW()
 WHERE token_family_id = $1
   AND revoked_at IS NULL;
+
+-- name: RevokeAllRefreshTokensForAccount :exec
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE account_id = $1
+  AND revoked_at IS NULL;

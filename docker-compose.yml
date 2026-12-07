@@ -221,19 +221,25 @@ services:
     networks:
       - cloudforge-net
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - cloudforge-net
+
   web:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
-      args:
-        IDENTITY_SERVICE_URL: http://identity-service:8081
-        MEMBER_SERVICE_URL: http://member-service:8082
-        ORGANIZATION_SERVICE_URL: http://organization-service:8083
-        EVENT_SERVICE_URL: http://event-service:8084
-        ATTENDANCE_SERVICE_URL: http://attendance-service:8085
-        DASHBOARD_SERVICE_URL: http://dashboard-service:8086
     restart: unless-stopped
     depends_on:
+      redis:
+        condition: service_healthy
       identity-service:
         condition: service_healthy
       member-service:
@@ -249,6 +255,9 @@ services:
     environment:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
+      REDIS_URL: redis://redis:6379
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       IDENTITY_SERVICE_URL: http://identity-service:8081
       MEMBER_SERVICE_URL: http://member-service:8082
       ORGANIZATION_SERVICE_URL: http://organization-service:8083

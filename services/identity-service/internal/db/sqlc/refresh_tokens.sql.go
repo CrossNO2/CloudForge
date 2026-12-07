@@ -140,6 +140,18 @@ func (q *Queries) RevokeRefreshTokenFamily(ctx context.Context, tokenFamilyID uu
 	return err
 }
 
+const revokeAllRefreshTokensForAccount = `-- name: RevokeAllRefreshTokensForAccount :exec
+UPDATE refresh_tokens
+SET revoked_at = NOW()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeAllRefreshTokensForAccount(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllRefreshTokensForAccount, accountID)
+	return err
+}
+
 const revokeRefreshTokenWithReplacement = `-- name: RevokeRefreshTokenWithReplacement :execrows
 UPDATE refresh_tokens
 SET revoked_at = NOW(),

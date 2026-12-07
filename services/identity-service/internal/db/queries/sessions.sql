@@ -25,3 +25,9 @@ UPDATE account_sessions
 SET revoked_at = NOW()
 WHERE token_family_id = $1
   AND revoked_at IS NULL;
+
+-- name: RevokeAllAccountSessions :exec
+UPDATE account_sessions
+SET revoked_at = NOW()
+WHERE account_id = $1
+  AND revoked_at IS NULL;

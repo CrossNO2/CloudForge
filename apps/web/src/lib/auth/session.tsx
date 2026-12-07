@@ -1,23 +1,25 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { apiRequest, configureApiTokenStore } from "@/lib/api/client";
-import type { AccountView, AuthResult, ClubView, RoleBinding } from "@/lib/api/types";
+import { apiRequest, configureUnauthorizedHandler } from "@/lib/api/client";
+import type { AccountView, ClubView, RoleBinding } from "@/lib/api/types";
 
-interface StoredAuth {
-  accessToken: string;
-  refreshToken: string;
-  account: AccountView;
-  roles: RoleBinding[];
+interface BffSessionSnapshot {
+  authenticated: boolean;
+  account?: AccountView;
+  roles?: RoleBinding[];
   activeClubId?: string;
 }
 
-const STORAGE_KEY = "cloudforge_admin_session_v1";
+interface ActiveSessionState {
+  account: AccountView;
+  roles: RoleBinding[];
+  activeClubId: string;
+}
 
 interface AuthContextValue {
   ready: boolean;
   isAuthenticated: boolean;
-  accessToken: string | null;
   account: AccountView | null;
   roles: RoleBinding[];
   clubs: ClubView[];
@@ -31,66 +33,61 @@ interface AuthContextValue {
   setActiveClubId: (clubId: string) => void;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [session, setSession] = useState<StoredAuth | null>(null);
+  const [session, setSession] = useState<ActiveSessionState | null>(null);
   const [discoveredClubs, setDiscoveredClubs] = useState<ClubView[]>([]);
 
-  const persist = useCallback((next: StoredAuth | null) => {
-    setSession(next);
-    if (!next) {
-      setDiscoveredClubs([]);
-    }
-    if (typeof window !== "undefined") {
-      if (next) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } else {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
-    }
+  const clearClientSession = useCallback(() => {
+    setSession(null);
+    setDiscoveredClubs([]);
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        setSession(JSON.parse(raw) as StoredAuth);
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
-    }
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    configureApiTokenStore({
-      getAccessToken: () => session?.accessToken ?? null,
-      getRefreshToken: () => session?.refreshToken ?? null,
-      onTokensRefreshed: (accessToken, refreshToken) => {
-        setSession((prev) => {
-          if (!prev) return null;
-          const updated = { ...prev, accessToken, refreshToken };
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-          return updated;
-        });
-      },
-      onUnauthorized: () => persist(null),
+    configureUnauthorizedHandler(() => {
+      clearClientSession();
     });
-  }, [session, persist]);
+  }, [clearClientSession]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<BffSessionSnapshot>("/api/auth/session", { skipAuth: true })
+      .then((snap) => {
+        if (cancelled) return;
+        if (snap.authenticated && snap.account && snap.roles) {
+          setSession({
+            account: snap.account,
+            roles: snap.roles,
+            activeClubId: snap.activeClubId ?? snap.roles.find((r) => r.club_id)?.club_id ?? "",
+          });
+        } else {
+          setSession(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSession(null);
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isSuperAdmin = useMemo(
     () => Boolean(session?.roles.some((r) => r.role_code === "SUPER_ADMIN" && !r.club_id)),
     [session],
   );
 
-  // Discover all registered clubs automatically for SUPER_ADMIN so global login lands on a working club scope.
+  // Discover all registered clubs automatically for SUPER_ADMIN via BFF cookie session.
   useEffect(() => {
-    if (!isSuperAdmin || !session?.accessToken) {
+    if (!isSuperAdmin || !session) {
       setDiscoveredClubs([]);
       return;
     }
@@ -104,22 +101,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (list.length > 0) {
           setSession((prev) => {
             if (!prev || prev.activeClubId) return prev;
-            const updated = { ...prev, activeClubId: list[0].id };
-            if (typeof window !== "undefined") {
-              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-            }
-            return updated;
+            return { ...prev, activeClubId: list[0].id };
           });
         }
       })
       .catch(() => {
-        // Silently ignore if organization-service is temporarily unavailable.
+        // Ignore transient unavailability cleanly.
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isSuperAdmin, session?.accessToken]);
+  }, [isSuperAdmin, session?.account.id]);
 
   const availableClubIds = useMemo(() => {
     if (!session) return [];
@@ -142,11 +135,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveClubId = useCallback(
     (clubId: string) => {
-      if (!session) return;
-      persist({ ...session, activeClubId: clubId });
+      setSession((prev) => (prev ? { ...prev, activeClubId: clubId } : null));
+      apiRequest("/api/auth/session", {
+        method: "PATCH",
+        body: JSON.stringify({ activeClubId: clubId }),
+      }).catch(() => {
+        // Best-effort BFF preference sync.
+      });
     },
-    [session, persist],
+    [],
   );
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await apiRequest<BffSessionSnapshot>("/api/auth/login", {
+      method: "POST",
+      skipAuth: true,
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.authenticated && res.account && res.roles) {
+      setSession({
+        account: res.account,
+        roles: res.roles,
+        activeClubId: res.activeClubId ?? res.roles.find((r) => r.club_id)?.club_id ?? "",
+      });
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await apiRequest<void>("/api/auth/logout", {
+        method: "POST",
+        skipAuth: true,
+      });
+    } catch {
+      // Best-effort remote revoke; local React state cleared regardless.
+    }
+    clearClientSession();
+  }, [clearClientSession]);
+
+  const logoutAll = useCallback(async () => {
+    try {
+      await apiRequest<void>("/api/auth/logout-all", {
+        method: "POST",
+        skipAuth: true,
+      });
+    } catch {
+      // Best-effort global revoke; local React state cleared regardless.
+    }
+    clearClientSession();
+  }, [clearClientSession]);
 
   const isClubWideAdmin = useMemo(() => {
     if (!session) return false;
@@ -170,43 +207,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return match?.department_id ?? null;
   }, [session, activeClubId]);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const res = await apiRequest<AuthResult>("/api/v1/auth/login", {
-        method: "POST",
-        skipAuth: true,
-        body: JSON.stringify({ email, password }),
-      });
-      const firstClub = res.roles.find((r) => r.club_id)?.club_id ?? "";
-      persist({
-        accessToken: res.access_token,
-        refreshToken: res.refresh_token,
-        account: res.account,
-        roles: res.roles,
-        activeClubId: firstClub,
-      });
-    },
-    [persist],
-  );
-
-  const logout = useCallback(async () => {
-    if (session?.refreshToken) {
-      try {
-        await apiRequest<void>("/api/v1/auth/logout", {
-          method: "POST",
-          body: JSON.stringify({ refresh_token: session.refreshToken }),
-        });
-      } catch {
-        // Best-effort server revoke; local state is cleared regardless.
-      }
-    }
-    persist(null);
-  }, [session, persist]);
-
   const value: AuthContextValue = {
     ready,
-    isAuthenticated: Boolean(session?.accessToken),
-    accessToken: session?.accessToken ?? null,
+    isAuthenticated: Boolean(session),
     account: session?.account ?? null,
     roles: session?.roles ?? [],
     clubs: discoveredClubs,
@@ -220,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setActiveClubId,
     login,
     logout,
+    logoutAll,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

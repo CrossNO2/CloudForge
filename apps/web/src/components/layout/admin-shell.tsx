@@ -55,6 +55,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     canViewAuditLogs,
     setActiveClubId,
     logout,
+    logoutAll,
   } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale, t } = useLocale();
@@ -177,6 +178,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         >
           <LogOut className="h-3.5 w-3.5" />
           {t("shell.signOut")}
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-xs text-[var(--jb-text-secondary)]"
+          onClick={async () => {
+            await logoutAll();
+            router.replace("/login");
+          }}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          {t("shell.signOutAll")}
         </Button>
       </div>
     </div>
