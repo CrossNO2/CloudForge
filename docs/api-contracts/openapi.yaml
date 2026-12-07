@@ -3,7 +3,7 @@ info:
   title: ClubHub x CloudForge Admin API (v3.0)
   version: 3.0.0
   description: >
-    Unified OpenAPI contract across CloudForge backend microservices (identity-service,
+    Unified OpenAPI 3.1 contract across CloudForge backend microservices (identity-service,
     member-service, organization-service, event-service, attendance-service, dashboard-service).
     Admin-only platform (SUPER_ADMIN, CLUB_ADMIN, BOARD_MEMBER, DEPARTMENT_LEADER).
 servers:
@@ -24,6 +24,15 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    RoleCode:
+      type: string
+      enum: [SUPER_ADMIN, CLUB_ADMIN, BOARD_MEMBER, DEPARTMENT_LEADER]
+    ErrorDetail:
+      type: object
+      required: [field, reason]
+      properties:
+        field: { type: string }
+        reason: { type: string }
     ErrorEnvelope:
       type: object
       required: [error]
@@ -37,21 +46,15 @@ components:
             request_id: { type: string }
             details:
               type: array
-              items:
-                type: object
-                properties:
-                  field: { type: string }
-                  reason: { type: string }
+              items: { $ref: '#/components/schemas/ErrorDetail' }
     RoleBinding:
       type: object
       required: [role_code]
       properties:
         assignment_id: { type: string, format: uuid }
-        role_code:
-          type: string
-          enum: [SUPER_ADMIN, CLUB_ADMIN, BOARD_MEMBER, DEPARTMENT_LEADER]
-        club_id: { type: string, format: uuid, nullable: true }
-        department_id: { type: string, format: uuid, nullable: true }
+        role_code: { $ref: '#/components/schemas/RoleCode' }
+        club_id: { type: [string, 'null'], format: uuid }
+        department_id: { type: [string, 'null'], format: uuid }
     AccountView:
       type: object
       required: [id, email, full_name, status, created_at]
@@ -73,6 +76,519 @@ components:
         roles:
           type: array
           items: { $ref: '#/components/schemas/RoleBinding' }
+    MeView:
+      type: object
+      required: [account, roles]
+      properties:
+        account: { $ref: '#/components/schemas/AccountView' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleBinding' }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    ProvisionAccountRequest:
+      type: object
+      required: [email, password, full_name, role_code]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        full_name: { type: string }
+        role_code: { $ref: '#/components/schemas/RoleCode' }
+        club_id: { type: [string, 'null'], format: uuid }
+        department_id: { type: [string, 'null'], format: uuid }
+    ProvisionAccountResponse:
+      type: object
+      required: [account, role]
+      properties:
+        account: { $ref: '#/components/schemas/AccountView' }
+        role: { $ref: '#/components/schemas/RoleBinding' }
+    PaginationMeta:
+      type: object
+      required: [page, page_size, total_items, total_pages]
+      properties:
+        page: { type: integer }
+        page_size: { type: integer }
+        total_items: { type: integer }
+        total_pages: { type: integer }
+    MemberStatus:
+      type: string
+      enum: [ACTIVE, SUSPENDED, ON_LEAVE, ALUMNI, INACTIVE, REJOINED]
+    MemberView:
+      type: object
+      required: [id, club_id, member_code, full_name, status, missing_from_source, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        member_code: { type: string }
+        full_name: { type: string }
+        date_of_birth: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        gender: { type: string }
+        hometown: { type: string }
+        university_cohort_id: { type: string, format: uuid }
+        club_cohort_id: { type: string, format: uuid }
+        current_department_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/MemberStatus' }
+        joined_at: { type: string, format: date-time }
+        missing_from_source: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MemberListPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MemberView' }
+        pagination: { $ref: '#/components/schemas/PaginationMeta' }
+    CreateMemberRequest:
+      type: object
+      required: [member_code, full_name]
+      properties:
+        member_code: { type: string }
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        gender: { type: string }
+        hometown: { type: string }
+        date_of_birth: { type: string }
+        university_cohort_id: { type: string, format: uuid }
+        club_cohort_id: { type: string, format: uuid }
+    UpdateMemberRequest:
+      type: object
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        gender: { type: string }
+        hometown: { type: string }
+        date_of_birth: { type: string }
+        university_cohort_id: { type: string, format: uuid }
+        club_cohort_id: { type: string, format: uuid }
+    TransitionMemberStatusRequest:
+      type: object
+      required: [to_status, reason]
+      properties:
+        to_status: { $ref: '#/components/schemas/MemberStatus' }
+        reason: { type: string }
+    CohortView:
+      type: object
+      required: [id, club_id, code, label, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        code: { type: string }
+        label: { type: string }
+        created_at: { type: string, format: date-time }
+    StatusHistoryView:
+      type: object
+      required: [id, club_id, member_id, to_status, reason, changed_by_account_id, changed_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        from_status: { type: string }
+        to_status: { type: string }
+        reason: { type: string }
+        changed_by_account_id: { type: string, format: uuid }
+        changed_at: { type: string, format: date-time }
+    DataSourceView:
+      type: object
+      required: [id, club_id, source_type, source_name, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        source_type:
+          type: string
+          enum: [CSV, EXCEL, GOOGLE_SHEETS]
+        source_name: { type: string }
+        external_resource_id: { type: string }
+        status: { type: string }
+        field_mappings:
+          type: array
+          items:
+            type: object
+            required: [id, source_column, target_field]
+            properties:
+              id: { type: string, format: uuid }
+              source_column: { type: string }
+              target_field: { type: string }
+        created_at: { type: string, format: date-time }
+    SyncRunView:
+      type: object
+      required: [id, club_id, data_source_id, triggered_by_account_id, status, total_read, created_count, updated_count, unchanged_count, error_count, conflict_count, started_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        data_source_id: { type: string, format: uuid }
+        triggered_by_account_id: { type: string, format: uuid }
+        idempotency_key: { type: string }
+        status:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED, COMPLETED_WITH_ERRORS, FAILED, CANCELLED]
+        total_read: { type: integer }
+        created_count: { type: integer }
+        updated_count: { type: integer }
+        unchanged_count: { type: integer }
+        error_count: { type: integer }
+        conflict_count: { type: integer }
+        missing_from_source_count: { type: integer }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    SyncRunItemView:
+      type: object
+      required: [id, row_number, classification, raw_payload]
+      properties:
+        id: { type: string, format: uuid }
+        row_number: { type: integer }
+        member_id: { type: string, format: uuid }
+        classification:
+          type: string
+          enum: [NEW, UPDATED, UNCHANGED, DUPLICATE, CONFLICT, INVALID, ARCHIVED]
+        raw_payload:
+          type: object
+          additionalProperties: true
+        error_message: { type: string }
+    ConflictResolutionStatus:
+      type: string
+      enum: [OPEN, KEEP_CLUBHUB, USE_SOURCE, IGNORED]
+    SyncConflictView:
+      type: object
+      required: [id, sync_run_id, member_id, field_name, resolution_status]
+      properties:
+        id: { type: string, format: uuid }
+        sync_run_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        field_name: { type: string }
+        clubhub_value: { type: string }
+        source_value: { type: string }
+        resolution_status: { $ref: '#/components/schemas/ConflictResolutionStatus' }
+        resolved_by_account_id: { type: string, format: uuid }
+        resolved_at: { type: string, format: date-time }
+    SyncRunDetailView:
+      type: object
+      required: [sync_run]
+      properties:
+        sync_run: { $ref: '#/components/schemas/SyncRunView' }
+        import_record:
+          type: object
+          required: [id, file_name, checksum_sha256, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            file_name: { type: string }
+            checksum_sha256: { type: string }
+            created_at: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SyncRunItemView' }
+        conflicts:
+          type: array
+          items: { $ref: '#/components/schemas/SyncConflictView' }
+        missing_member_ids:
+          type: array
+          items: { type: string, format: uuid }
+        replayed: { type: boolean }
+    ClubView:
+      type: object
+      required: [id, code, name, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+    DepartmentView:
+      type: object
+      required: [id, club_id, code, name, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+    PositionView:
+      type: object
+      required: [id, club_id, code, name, scope, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        scope:
+          type: string
+          enum: [CLUB, DEPARTMENT]
+        created_at: { type: string, format: date-time }
+    MemberOrganizationHistoryView:
+      type: object
+      required: [club_id, member_id, department_assignments, position_appointments]
+      properties:
+        club_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        current_department:
+          type: object
+          required: [id, department_id, start_date]
+          properties:
+            id: { type: string, format: uuid }
+            department_id: { type: string, format: uuid }
+            start_date: { type: string, format: date-time }
+            note: { type: string }
+        department_assignments:
+          type: array
+          items:
+            type: object
+            required: [id, department_id, start_date]
+            properties:
+              id: { type: string, format: uuid }
+              department_id: { type: string, format: uuid }
+              start_date: { type: string, format: date-time }
+              end_date: { type: string, format: date-time }
+              note: { type: string }
+        position_appointments:
+          type: array
+          items:
+            type: object
+            required: [id, position_id, scope, start_date]
+            properties:
+              id: { type: string, format: uuid }
+              position_id: { type: string, format: uuid }
+              scope:
+                type: string
+                enum: [CLUB, DEPARTMENT]
+              department_id: { type: string, format: uuid }
+              start_date: { type: string, format: date-time }
+              end_date: { type: string, format: date-time }
+              note: { type: string }
+    EventCategoryView:
+      type: object
+      required: [id, club_id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    EventView:
+      type: object
+      required: [id, club_id, title, starts_at, ends_at, capacity, registered_count, status, created_by_account_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        department_id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        location: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        capacity: { type: integer }
+        registered_count: { type: integer }
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, CANCELLED, COMPLETED]
+        created_by_account_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    EventListPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/EventView' }
+        pagination: { $ref: '#/components/schemas/PaginationMeta' }
+    CreateEventRequest:
+      type: object
+      required: [title, capacity, starts_at, ends_at]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        location: { type: string }
+        department_id: { type: string, format: uuid }
+        category_id: { type: string, format: uuid }
+        capacity: { type: integer, minimum: 1 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+    EventParticipantView:
+      type: object
+      required: [id, club_id, event_id, member_id, status, registered_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [REGISTERED, CANCELLED]
+        registered_at: { type: string, format: date-time }
+        cancelled_at: { type: string, format: date-time }
+        replayed: { type: boolean }
+    AttendanceSessionView:
+      type: object
+      required: [id, club_id, event_id, name, session_type, starts_at, ends_at, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        name: { type: string }
+        session_type:
+          type: string
+          enum: [MORNING, AFTERNOON, WORKSHOP, OUTDOOR, GENERAL]
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [SCHEDULED, OPEN, CLOSED]
+        created_at: { type: string, format: date-time }
+    AttendanceRecordView:
+      type: object
+      required: [id, club_id, session_id, event_id, member_id, status, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        club_id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [PRESENT, ABSENT, EXCUSED]
+        recorded_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        note: { type: string }
+    SessionAttendanceView:
+      type: object
+      required: [session, records, change_history]
+      properties:
+        session: { $ref: '#/components/schemas/AttendanceSessionView' }
+        records:
+          type: array
+          items: { $ref: '#/components/schemas/AttendanceRecordView' }
+        change_history:
+          type: array
+          items:
+            type: object
+            required: [id, attendance_record_id, to_status, reason, changed_by_account_id, changed_at]
+            properties:
+              id: { type: string, format: uuid }
+              attendance_record_id: { type: string, format: uuid }
+              from_status: { type: string }
+              to_status: { type: string }
+              reason: { type: string }
+              changed_by_account_id: { type: string, format: uuid }
+              changed_at: { type: string, format: date-time }
+    CorrectAttendanceRequest:
+      type: object
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [PRESENT, ABSENT, EXCUSED]
+        reason: { type: string, minLength: 2 }
+    DashboardOverviewResponse:
+      type: object
+      required: [club_id, generated_at, members, department_breakdown, university_cohorts, club_cohorts, organization, events, attendance]
+      properties:
+        club_id: { type: string, format: uuid }
+        scoped_department_id: { type: string, format: uuid }
+        generated_at: { type: string, format: date-time }
+        members:
+          type: object
+          required: [total, active, inactive, alumni, on_leave, suspended, rejoined, missing_from_source]
+          properties:
+            total: { type: integer }
+            active: { type: integer }
+            inactive: { type: integer }
+            alumni: { type: integer }
+            on_leave: { type: integer }
+            suspended: { type: integer }
+            rejoined: { type: integer }
+            missing_from_source: { type: integer }
+        department_breakdown:
+          type: array
+          items:
+            type: object
+            required: [department_name, member_count]
+            properties:
+              department_id: { type: string, format: uuid }
+              department_name: { type: string }
+              member_count: { type: integer }
+        university_cohorts:
+          type: array
+          items:
+            type: object
+            required: [code, label, member_count]
+            properties:
+              code: { type: string }
+              label: { type: string }
+              member_count: { type: integer }
+        club_cohorts:
+          type: array
+          items:
+            type: object
+            required: [code, label, member_count]
+            properties:
+              code: { type: string }
+              label: { type: string }
+              member_count: { type: integer }
+        organization:
+          type: object
+          required: [active_departments, positions_count]
+          properties:
+            active_departments: { type: integer }
+            positions_count: { type: integer }
+        events:
+          type: object
+          required: [total, draft, published, completed, cancelled, registered_participations]
+          properties:
+            total: { type: integer }
+            draft: { type: integer }
+            published: { type: integer }
+            completed: { type: integer }
+            cancelled: { type: integer }
+            registered_participations: { type: integer }
+        attendance:
+          type: object
+          required: [total_sessions, present_count, absent_count, excused_count, attendance_rate]
+          properties:
+            total_sessions: { type: integer }
+            present_count: { type: integer }
+            absent_count: { type: integer }
+            excused_count: { type: integer }
+            attendance_rate: { type: number }
+    AuditLogEntry:
+      type: object
+      required: [id, service_source, action, entity_type, metadata, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        service_source: { type: string }
+        club_id: { type: string, format: uuid }
+        actor_account_id: { type: string, format: uuid }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at: { type: string, format: date-time }
+    AuditLogPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/AuditLogEntry' }
+        pagination: { $ref: '#/components/schemas/PaginationMeta' }
 security:
   - bearerAuth: []
 paths:
@@ -85,45 +601,76 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string }
+            schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
         '200':
           description: Login success
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResult' }
-        '401': { description: Invalid credentials }
-        '429': { description: Account temporarily locked }
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: Account temporarily locked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
   /api/v1/auth/refresh:
     post:
       tags: [Identity]
       security: []
       summary: Rotate refresh token pair
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
       responses:
-        '200': { description: Rotated token pair }
+        '200':
+          description: Rotated token pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
   /api/v1/auth/logout:
     post:
       tags: [Identity]
       summary: Revoke active refresh session
       responses:
         '204': { description: Logged out }
+  /api/v1/auth/logout-all:
+    post:
+      tags: [Identity]
+      summary: Revoke all active refresh sessions for authenticated admin account
+      responses:
+        '204': { description: All sessions revoked }
   /api/v1/auth/me:
     get:
       tags: [Identity]
       summary: Current admin account and scoped roles
       responses:
-        '200': { description: Current account bindings }
+        '200':
+          description: Current account bindings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeView' }
   /api/v1/accounts:
     post:
       tags: [Identity]
       summary: Global admin provisioning (SUPER_ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProvisionAccountRequest' }
       responses:
-        '201': { description: Account provisioned }
+        '201':
+          description: Account provisioned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProvisionAccountResponse' }
   /api/v1/clubs/{club_id}/admin-accounts:
     post:
       tags: [Identity]
@@ -133,14 +680,27 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProvisionAccountRequest' }
       responses:
-        '201': { description: Scoped admin provisioned }
+        '201':
+          description: Scoped admin provisioned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProvisionAccountResponse' }
   /api/v1/clubs/{club_id}/accounts/{account_id}/roles:
     post:
       tags: [Identity]
       summary: Grant scoped club role
       responses:
-        '201': { description: Role granted }
+        '201':
+          description: Role granted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoleBinding' }
   /api/v1/clubs/{club_id}/accounts/{account_id}/roles/{assignment_id}:
     delete:
       tags: [Identity]
@@ -148,87 +708,569 @@ paths:
       responses:
         '204': { description: Role revoked }
   /api/v1/clubs/{club_id}/university-cohorts:
-    get: { tags: [Members], summary: List university cohorts, responses: { '200': { description: OK } } }
-    post: { tags: [Members], summary: Create university cohort, responses: { '201': { description: Created } } }
+    get:
+      tags: [Members]
+      summary: List university cohorts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CohortView' }
+    post:
+      tags: [Members]
+      summary: Create university cohort
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortView' }
   /api/v1/clubs/{club_id}/club-cohorts:
-    get: { tags: [Members], summary: List club cohorts, responses: { '200': { description: OK } } }
-    post: { tags: [Members], summary: Create club cohort, responses: { '201': { description: Created } } }
+    get:
+      tags: [Members]
+      summary: List club cohorts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CohortView' }
+    post:
+      tags: [Members]
+      summary: Create club cohort
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CohortView' }
   /api/v1/clubs/{club_id}/members:
-    get: { tags: [Members], summary: Search & filter members, responses: { '200': { description: OK } } }
-    post: { tags: [Members], summary: Create member, responses: { '201': { description: Created } } }
+    get:
+      tags: [Members]
+      summary: Search & filter members
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberListPage' }
+    post:
+      tags: [Members]
+      summary: Create member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMemberRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberView' }
   /api/v1/clubs/{club_id}/members/{member_id}:
-    get: { tags: [Members], summary: Get member profile, responses: { '200': { description: OK } } }
-    patch: { tags: [Members], summary: Update member profile, responses: { '200': { description: OK } } }
+    get:
+      tags: [Members]
+      summary: Get member profile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberView' }
+    patch:
+      tags: [Members]
+      summary: Update member profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMemberRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberView' }
   /api/v1/clubs/{club_id}/members/{member_id}/status:
-    post: { tags: [Members], summary: Transition member lifecycle status, responses: { '200': { description: OK } } }
+    post:
+      tags: [Members]
+      summary: Transition member lifecycle status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionMemberStatusRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberView' }
   /api/v1/clubs/{club_id}/members/{member_id}/status-history:
-    get: { tags: [Members], summary: Get member status history, responses: { '200': { description: OK } } }
+    get:
+      tags: [Members]
+      summary: Get member status history
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/StatusHistoryView' }
   /api/v1/clubs/{club_id}/sync/sources:
-    get: { tags: [Sync], summary: List data sources, responses: { '200': { description: OK } } }
-    post: { tags: [Sync], summary: Create spreadsheet data source, responses: { '201': { description: Created } } }
+    get:
+      tags: [Sync]
+      summary: List data sources
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DataSourceView' }
+    post:
+      tags: [Sync]
+      summary: Create spreadsheet data source
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataSourceView' }
   /api/v1/clubs/{club_id}/sync/imports/preview:
-    post: { tags: [Sync], summary: Upload CSV/XLSX for PENDING preview, responses: { '201': { description: Preview created } } }
+    post:
+      tags: [Sync]
+      summary: Upload CSV/XLSX for PENDING preview
+      responses:
+        '201':
+          description: Preview created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunDetailView' }
   /api/v1/clubs/{club_id}/sync/runs:
-    get: { tags: [Sync], summary: List sync runs, responses: { '200': { description: OK } } }
+    get:
+      tags: [Sync]
+      summary: List sync runs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SyncRunView' }
   /api/v1/clubs/{club_id}/sync/runs/{sync_run_id}/confirm:
-    post: { tags: [Sync], summary: Idempotently confirm PENDING sync run, responses: { '200': { description: Confirmed } } }
+    post:
+      tags: [Sync]
+      summary: Idempotently confirm PENDING sync run
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunDetailView' }
   /api/v1/clubs/{club_id}/sync/runs/{sync_run_id}/cancel:
-    post: { tags: [Sync], summary: Cancel PENDING sync run, responses: { '200': { description: Cancelled } } }
+    post:
+      tags: [Sync]
+      summary: Cancel PENDING sync run
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncRunView' }
   /api/v1/clubs/{club_id}/sync/runs/{sync_run_id}/conflicts:
-    get: { tags: [Sync], summary: List conflicts for sync run, responses: { '200': { description: OK } } }
+    get:
+      tags: [Sync]
+      summary: List conflicts for sync run
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SyncConflictView' }
   /api/v1/clubs/{club_id}/sync/runs/{sync_run_id}/conflicts/{conflict_id}/resolve:
-    post: { tags: [Sync], summary: Resolve single conflict, responses: { '200': { description: Resolved } } }
+    post:
+      tags: [Sync]
+      summary: Resolve single conflict
+      responses:
+        '200':
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncConflictView' }
   /api/v1/clubs:
-    get: { tags: [Organization], summary: List clubs (SUPER_ADMIN), responses: { '200': { description: OK } } }
-    post: { tags: [Organization], summary: Create club (SUPER_ADMIN), responses: { '201': { description: Created } } }
+    get:
+      tags: [Organization]
+      summary: List clubs (SUPER_ADMIN)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClubView' }
+    post:
+      tags: [Organization]
+      summary: Create club (SUPER_ADMIN)
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClubView' }
   /api/v1/clubs/{club_id}/departments:
-    get: { tags: [Organization], summary: List departments, responses: { '200': { description: OK } } }
-    post: { tags: [Organization], summary: Create department, responses: { '201': { description: Created } } }
+    get:
+      tags: [Organization]
+      summary: List departments
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DepartmentView' }
+    post:
+      tags: [Organization]
+      summary: Create department
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepartmentView' }
   /api/v1/clubs/{club_id}/positions:
-    get: { tags: [Organization], summary: List positions, responses: { '200': { description: OK } } }
-    post: { tags: [Organization], summary: Create position, responses: { '201': { description: Created } } }
+    get:
+      tags: [Organization]
+      summary: List positions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PositionView' }
+    post:
+      tags: [Organization]
+      summary: Create position
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PositionView' }
   /api/v1/clubs/{club_id}/members/{member_id}/department-assignment:
-    post: { tags: [Organization], summary: Assign or atomically transfer department, responses: { '201': { description: Created } } }
+    post:
+      tags: [Organization]
+      summary: Assign or atomically transfer department
+      responses:
+        '201': { description: Created }
   /api/v1/clubs/{club_id}/members/{member_id}/position-appointments:
-    post: { tags: [Organization], summary: Appoint CLUB or DEPARTMENT position, responses: { '201': { description: Created } } }
+    post:
+      tags: [Organization]
+      summary: Appoint CLUB or DEPARTMENT position
+      responses:
+        '201': { description: Created }
   /api/v1/clubs/{club_id}/position-appointments/{appointment_id}/revoke:
-    post: { tags: [Organization], summary: Revoke active position appointment, responses: { '200': { description: OK } } }
+    post:
+      tags: [Organization]
+      summary: Revoke active position appointment
+      responses:
+        '200': { description: OK }
   /api/v1/clubs/{club_id}/members/{member_id}/organization-history:
-    get: { tags: [Organization], summary: Member department & position history, responses: { '200': { description: OK } } }
+    get:
+      tags: [Organization]
+      summary: Member department & position history
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberOrganizationHistoryView' }
   /api/v1/clubs/{club_id}/event-categories:
-    get: { tags: [Events], summary: List event categories, responses: { '200': { description: OK } } }
-    post: { tags: [Events], summary: Create event category, responses: { '201': { description: Created } } }
+    get:
+      tags: [Events]
+      summary: List event categories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/EventCategoryView' }
+    post:
+      tags: [Events]
+      summary: Create event category
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventCategoryView' }
   /api/v1/clubs/{club_id}/events:
-    get: { tags: [Events], summary: List events, responses: { '200': { description: OK } } }
-    post: { tags: [Events], summary: Create DRAFT event, responses: { '201': { description: Created } } }
+    get:
+      tags: [Events]
+      summary: List events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventListPage' }
+    post:
+      tags: [Events]
+      summary: Create DRAFT event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEventRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventView' }
   /api/v1/clubs/{club_id}/events/{event_id}:
-    get: { tags: [Events], summary: Get event details, responses: { '200': { description: OK } } }
+    get:
+      tags: [Events]
+      summary: Get event details
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventView' }
   /api/v1/clubs/{club_id}/events/{event_id}/publish:
-    post: { tags: [Events], summary: Publish event, responses: { '200': { description: OK } } }
+    post:
+      tags: [Events]
+      summary: Publish event
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventView' }
   /api/v1/clubs/{club_id}/events/{event_id}/cancel:
-    post: { tags: [Events], summary: Cancel event, responses: { '200': { description: OK } } }
+    post:
+      tags: [Events]
+      summary: Cancel event
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventView' }
   /api/v1/clubs/{club_id}/events/{event_id}/complete:
-    post: { tags: [Events], summary: Complete event, responses: { '200': { description: OK } } }
+    post:
+      tags: [Events]
+      summary: Complete event
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventView' }
   /api/v1/clubs/{club_id}/events/{event_id}/participants:
-    get: { tags: [Events], summary: List participants, responses: { '200': { description: OK } } }
-    post: { tags: [Events], summary: Idempotent atomic capacity participant add, responses: { '201': { description: Created } } }
+    get:
+      tags: [Events]
+      summary: List participants
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/EventParticipantView' }
+    post:
+      tags: [Events]
+      summary: Idempotent atomic capacity participant add
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventParticipantView' }
   /api/v1/clubs/{club_id}/events/{event_id}/participants/{member_id}:
-    delete: { tags: [Events], summary: Cancel participant & decrement count, responses: { '200': { description: OK } } }
+    delete:
+      tags: [Events]
+      summary: Cancel participant & decrement count
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventParticipantView' }
   /api/v1/clubs/{club_id}/events/{event_id}/attendance-sessions:
-    get: { tags: [Attendance], summary: List attendance sessions, responses: { '200': { description: OK } } }
-    post: { tags: [Attendance], summary: Create attendance session, responses: { '201': { description: Created } } }
+    get:
+      tags: [Attendance]
+      summary: List attendance sessions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AttendanceSessionView' }
+    post:
+      tags: [Attendance]
+      summary: Create attendance session
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionView' }
   /api/v1/clubs/{club_id}/events/{event_id}/attendance-sessions/{session_id}/open:
-    post: { tags: [Attendance], summary: Open session, responses: { '200': { description: OK } } }
+    post:
+      tags: [Attendance]
+      summary: Open session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionView' }
   /api/v1/clubs/{club_id}/events/{event_id}/attendance-sessions/{session_id}/close:
-    post: { tags: [Attendance], summary: Close session, responses: { '200': { description: OK } } }
+    post:
+      tags: [Attendance]
+      summary: Close session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSessionView' }
   /api/v1/clubs/{club_id}/events/{event_id}/attendance-sessions/{session_id}/records:
-    get: { tags: [Attendance], summary: List records & change history, responses: { '200': { description: OK } } }
-    post: { tags: [Attendance], summary: Record single attendance, responses: { '201': { description: Created } } }
+    get:
+      tags: [Attendance]
+      summary: List records & change history
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionAttendanceView' }
+    post:
+      tags: [Attendance]
+      summary: Record single attendance
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceRecordView' }
   /api/v1/clubs/{club_id}/events/{event_id}/attendance-sessions/{session_id}/records/bulk:
-    post: { tags: [Attendance], summary: Bulk record or import from event-service, responses: { '200': { description: OK } } }
+    post:
+      tags: [Attendance]
+      summary: Bulk record or import from event-service
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created_count, skipped_count]
+                properties:
+                  created_count: { type: integer }
+                  skipped_count: { type: integer }
   /api/v1/clubs/{club_id}/attendance-records/{record_id}:
-    patch: { tags: [Attendance], summary: Audited attendance correction, responses: { '200': { description: OK } } }
+    patch:
+      tags: [Attendance]
+      summary: Audited attendance correction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectAttendanceRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceRecordView' }
   /api/v1/clubs/{club_id}/dashboard/overview:
-    get: { tags: [Dashboard], summary: Real PostgreSQL club/dept overview stats, responses: { '200': { description: OK } } }
+    get:
+      tags: [Dashboard]
+      summary: Real PostgreSQL club/dept overview stats
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardOverviewResponse' }
   /api/v1/clubs/{club_id}/audit-logs:
-    get: { tags: [Dashboard], summary: Federated immutable audit logs (CLUB_ADMIN / SUPER_ADMIN), responses: { '200': { description: OK } } }
+    get:
+      tags: [Dashboard]
+      summary: Federated immutable audit logs (CLUB_ADMIN / SUPER_ADMIN)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditLogPage' }

@@ -30,8 +30,8 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
-| `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `VERIFIED` | Slice 1 (`994dbad`) + Slice 2 (local) |
-| `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `NOT_STARTED` | — |
+| `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `ACCEPTED` | `994dbad`, `2f285f8` on `backend` |
+| `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `VERIFIED` | local on `backend` |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
@@ -124,11 +124,15 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 - **Progress**:
   - Slice 1 (`994dbad`): Implemented Redis `SessionStore`, single-flight refresh locking, `HttpOnly` `sid` + CSRF cookies, `/api/auth/{login,logout,logout-all,refresh,session}` + `/api/v1/[...resource]` allowlisted proxy, runtime env config, and `identity-service` `logout-all`.
   - Slice 2: Added server session/fetch helpers (`server-session.ts`), hydrated `AuthProvider` via SSR `RootLayout`, organized `(auth)`/`(dashboard)` route groups + Server Component initial data loading + `src/features/*` modules, added `/members/[memberId]` detail/edit/history view, and switched default UI locale to Vietnamese (`VI`). Verified via `npm run build`, `npm run typecheck`, `npx playwright test` (3/3), Docker `web` rebuild (`healthy`), and live SSR checks.
-- **Dependencies**: `FE1`, `M10`. | **Status**: `VERIFIED`
+- **Dependencies**: `FE1`, `M10`. | **Status**: `ACCEPTED`
 
 ### FE3 — OpenAPI Typegen, Vitest Suite & Security E2E Gates
 - **Objective**: Complete full OpenAPI 3.1 request/response schemas in [openapi.yaml](../api-contracts/openapi.yaml), generate TypeScript contracts via `openapi-typescript`, establish Vitest unit/component tests (CSRF, cookies, single-flight refresh lock, forms/tables), and expand Playwright E2E to all 10 core workflows plus security checks (zero `localStorage` tokens, `HttpOnly` cookie flags, CSRF rejection, RBAC isolation).
-- **Dependencies**: `FE2`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Completed OpenAPI 3.1 component schemas and endpoint references in [openapi.yaml](../api-contracts/openapi.yaml) (including `POST /api/v1/auth/logout-all`), generated `src/lib/api/schema.d.ts` via `openapi-typescript` (`npm run api:typegen`), and derived `src/lib/api/types.ts` directly from generated OpenAPI schemas.
+  - Added Vitest (`vitest.config.ts`, `tests/setup.ts`) covering BFF allowlist, CSRF/cookie security, concurrent single-flight refresh locking, API client headers/errors, and `<LoginView />` (`5 test files / 15 tests passed`).
+  - Expanded Playwright (`e2e/admin-workflows.spec.ts` + live unmocked `e2e/security-gates.spec.ts`) across all 10 core admin workflows and real BFF redirect/CSRF/proxy gates (`9 passed`), verified with `npm run typecheck`, `npm run build`, and Docker `web` rebuild (`healthy`).
+- **Dependencies**: `FE2`. | **Status**: `VERIFIED`
 
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
