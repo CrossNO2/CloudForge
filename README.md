@@ -1,12 +1,12 @@
 # CloudForge × ClubHub
 
-A cloud-native distributed university club management platform (**v3.0 — Real-World Club Management Edition**) built incrementally in **Go** and **PostgreSQL**, deployed and operated on **AWS** with **Terraform**, **Docker**, **GitHub Actions**, and full-stack **Observability & Production Engineering** practices.
+A cloud-native distributed university club management platform (**v3.0 — Real-World Club Management Edition**) and **Hybrid AI Agent Hub** built across three engineering pillars: **Software Engineering** (`ClubHub` in Go + Next.js BFF), **Cloud Infrastructure Engineering** (`Docker`, `AWS`, `Terraform`, `GitHub Actions`, Observability & SRE), and **AI Engineering** (`Python`, `FastAPI`, repo-local `Agent Skills`, controlled `MCP`, and multi-agent workflows).
 
-Initial stakeholder: **CLB Vẽ — HAU**.
+Initial ClubHub stakeholder: **CLB Vẽ — HAU**.
 
 ## Project Pillars
 
-1. **ClubHub (The Product)** — An **admin-first internal club management platform** built for executive boards and department leaders (replacing fragmented Excel/Google Sheets). Ordinary members are managed entities and do not require login accounts or a Member Portal in MVP.
+1. **ClubHub (Software Engineering — The Product)** — An **admin-first internal club management platform** built for executive boards and department leaders (replacing fragmented Excel/Google Sheets). Ordinary members are managed entities and do not require login accounts or a Member Portal in MVP.
    - **Identity & Access Management**: Admin-only accounts (`SUPER_ADMIN`, `CLUB_ADMIN`, `BOARD_MEMBER`, `DEPARTMENT_LEADER`), JWT + rotating refresh tokens, login failure rate limiting, club/department authorization scopes, and security audit logging.
    - **Member Management & Spreadsheet Synchronization**: Member profiles, lifecycle states (`ACTIVE`, `SUSPENDED`, `ON_LEAVE`, `ALUMNI`, `INACTIVE`, `REJOINED`), independent `University Cohort` and `Club Cohort`, status history, plus structured **Excel/CSV** and **Google Sheets** synchronization (mapping, validation, preview, conflict resolution, and non-destructive deletion policy).
    - **Organization Management**: Clubs, departments, position catalog, single-active-department constraint, simultaneous club + department positions, and full appointment/transfer history.
@@ -14,7 +14,9 @@ Initial stakeholder: **CLB Vẽ — HAU**.
    - **Admin-Managed Attendance**: Multi-session attendance recorded directly by authorized managers (single, bulk, or import), statuses (`PRESENT`, `ABSENT`, `EXCUSED`), and full correction audit trail.
    - **Management Dashboard & Audit Log**: Real database-backed club/department/event/attendance metrics and immutable operational audit trails.
 
-2. **CloudForge (The Engineering Platform)** — Containerized local dev, AWS cloud foundation, CI/CD automation, Terraform IaC, OpenTelemetry/Prometheus/Grafana observability, `k6`/`pprof` performance testing, SRE fault labs, runbooks, FinOps, and future Python MLOps (`M15`).
+2. **CloudForge (Cloud Infrastructure & Operations Platform)** — Containerized local dev, AWS cloud foundation (`ECS`, `RDS`, `ALB`, `VPC`, `Secrets Manager`), CI/CD automation, Terraform IaC, OpenTelemetry/Prometheus/Grafana observability, `k6`/`pprof` performance testing, SRE fault labs, runbooks, FinOps, and future Python MLOps (`M15`).
+
+3. **CloudForge Hybrid AI Agent Hub (AI Engineering Platform)** — A reusable AI agent orchestration platform (`AI-01`–`AI-08`, starting implementation after `FE2`/`FE3` closure) decoupled from ClubHub's Go domain logic, featuring Python `FastAPI` control plane/runtime (`services/agent-hub-api/`), repository-local Agent Skills (`skills/`), controlled read-only MCP integrations (`services/mcp-servers/`), Google Gemini API provider adapter + deterministic `MockProvider`, Human-in-the-Loop approvals, and an independent Next.js console (`apps/agent-hub/`).
 
 ## Architecture Principles
 
@@ -36,7 +38,8 @@ Initial stakeholder: **CLB Vẽ — HAU**.
 | Cloud & IaC | AWS (VPC, IAM, S3, SQS, Secrets Manager, CloudWatch), Terraform |
 | CI/CD | GitHub Actions |
 | Observability | OpenTelemetry, Prometheus, Grafana, CloudWatch |
-| Future MLOps | Python, FastAPI, Scikit-learn, MLflow |
+| AI Engineering (Agent Hub) | Python 3.12, FastAPI, Pydantic v2, Official Python MCP SDK, Google Gemini API (+ MockProvider), independent Next.js (`apps/agent-hub`), isolated PostgreSQL (`agent_hub_db`) |
+| Future MLOps (`M15`) | Python, FastAPI, Scikit-learn, MLflow |
 
 ## Project Documentation
 
@@ -54,6 +57,11 @@ Initial stakeholder: **CLB Vẽ — HAU**.
 - [ADR-0004: Next.js BFF Session Strategy, Token Lifecycle & CSRF Protection](docs/adr/0004-nextjs-bff-session-and-csrf.md)
 - [ADR-0005: AWS Frontend Hosting — ECS Fargate + ALB vs Amplify](docs/adr/0005-aws-frontend-hosting-ecs-vs-amplify.md)
 - [ADR-0006: Frontend Milestone Extension (`FE2`, `FE3`) & Branch Synchronization](docs/adr/0006-frontend-milestone-extension-and-branches.md)
+- [ADR-0007: Hybrid AI Agent Hub Architecture & Platform Boundaries](docs/adr/0007-hybrid-ai-agent-hub-architecture.md)
+- [ADR-0008: MCP Security Boundaries & Multi-Agent Orchestration Governance](docs/adr/0008-mcp-security-and-orchestration-governance.md)
+- [AI Engineering Roadmap (`AI-01`–`AI-08`)](docs/ai/AI_ENGINEERING_ROADMAP.md)
+- [Hybrid Agent Hub Technical Specification](docs/ai/AGENT_HUB_SPEC.md)
+- [Agent Hub Security & Governance Specification](docs/ai/SECURITY_GOVERNANCE.md)
 
 ## Project Philosophy
 

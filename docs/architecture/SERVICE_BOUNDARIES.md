@@ -141,3 +141,18 @@ sequenceDiagram
     AttDB-->>AttSvc: Updated record
     AttSvc-->>Manager: 200 OK (updated record + audit reference)
 ```
+
+---
+
+## 4. Planned AI Engineering Boundary (Hybrid Agent Hub — `AI-01`–`AI-08`)
+
+Per [ADR-0007](../adr/0007-hybrid-ai-agent-hub-architecture.md) and [ADR-0008](../adr/0008-mcp-security-and-orchestration-governance.md), CloudForge's AI platform introduces a strictly isolated boundary outside ClubHub's runtime path:
+
+| Component | Owned Storage | Primary Responsibilities | Hard Boundary Rules |
+|---|---|---|---|
+| `services/agent-hub-api` *(Python FastAPI, `AI-05`)* | `agent_hub_db` (PostgreSQL) + Local FS / S3 artifacts | Control plane & runtime: Agent/Skill/MCP registries, Google Gemini + Mock provider adapter, explicit workflow state machine, checkpoints, HITL approvals, telemetry. | **Zero write access** to `identity_db`, `member_db`, `organization_db`, `event_db`, `attendance_db`; zero ClubHub business logic. |
+| `services/mcp-servers` *(Official Python MCP SDK, `AI-03`)* | None (stateless read-only connectors) | `mcp-repo-reader` (allowlisted `REPO_ROOT` files) and `mcp-postgres-inspector` (dev schema/migrations via `READ ONLY` role + 3s timeout). | **Default deny**, no unrestricted shell or SQL mutations, no `.env*`/secrets access, no production DB access. |
+| `apps/agent-hub` *(Independent Next.js UI, `AI-06`)* | Client session / BFF (isolated from ClubHub `apps/web`) | Developer/engineer console for workflows, execution traces, registries, and approval gates. | Completely separated from ClubHub's `apps/web` admin portal and ClubHub user authentication. |
+| `skills/` *(Repo-local markdown specs, `AI-02`)* | Versioned in Git | Modular engineering skills (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) + eval suites. | Domain-referenced only; must never embed secrets or bypass backend authorization rules. |
+
+> **Runtime Independence**: ClubHub (`apps/web` and all 6 Go services) has **zero runtime dependency** on Agent Hub. If Agent Hub is stopped or undeployed, ClubHub operates identically without degradation.

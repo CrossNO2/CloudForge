@@ -104,3 +104,11 @@ Only authorized administrative users hold login accounts in MVP:
 - **Privacy in Development**: Never commit real member data to GitHub or pass real PII into unauthorized AI environments; use synthetic or anonymized datasets for dev and testing.
 - **Concurrency & Data Integrity**: Transactional safety and PostgreSQL constraints prevent overselling, duplicate attendance, dual active departments, and silent sync overwrites.
 - **Observability & Reliability**: Structured logs (`slog` with PII/token redaction), `/healthz` + `/readyz`, OpenTelemetry, Prometheus/Grafana, `k6` load testing, and tested backups.
+
+---
+
+## 6. Platform Boundary: ClubHub vs. CloudForge Hybrid Agent Hub
+
+- **Distinct Products**: **ClubHub** (`apps/web` + 6 Go microservices) is strictly an internal operational web application for club executive boards and department leaders (starting with **CLB Vẽ — HAU**). **CloudForge Hybrid Agent Hub** (`apps/agent-hub` + `services/agent-hub-api`) is a separate, reusable AI engineering orchestration platform supporting software engineering workflows.
+- **No Domain Coupling**: ClubHub business logic remains 100% inside the Go backend services (`identity`, `member`, `organization`, `event`, `attendance`, `dashboard`). Agent Hub never acts as an alternative ClubHub backend, never modifies ClubHub business databases directly, and never receives real club member PII in LLM contexts.
+- **Independent Interface**: Agent Hub administration, registries, workflow runs, and human approvals live in an independent frontend application (`apps/agent-hub`), never inside ClubHub's `apps/web` navigation. See [ADR-0007](../adr/0007-hybrid-ai-agent-hub-architecture.md) and [AI_ENGINEERING_ROADMAP.md](../ai/AI_ENGINEERING_ROADMAP.md).
