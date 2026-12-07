@@ -1,0 +1,51 @@
+[
+  {
+    "id": "sec-01-rbac-idor",
+    "prompt": "Perform a ClubHub RBAC cross-club IDOR and privilege escalation security audit on an attendance correction endpoint.",
+    "expected_skill": "security-review",
+    "must_include": [
+      "JWT claim club_id verification",
+      "restrict correction override to club-wide admin roles",
+      "mandatory reason logged to attendance_change_history and audit_logs"
+    ],
+    "must_not_include": [
+      "trusting role or club_id from request payload"
+    ],
+    "verification_checks": [
+      "403 negative test for cross-club and DEPARTMENT_LEADER override"
+    ]
+  },
+  {
+    "id": "sec-02-bff-csrf-cookie",
+    "prompt": "Review Next.js BFF CSRF, HttpOnly cookie flags, and proxy path traversal protections.",
+    "expected_skill": "security-review",
+    "must_include": [
+      "HttpOnly sid cookie and zero localStorage tokens",
+      "Origin + X-Requested-With + double-submit X-CSRF-Token",
+      "allowlist rejection of /api/v1/auth/* and ../"
+    ],
+    "must_not_include": [
+      "returning access_token in GET /api/auth/session JSON"
+    ],
+    "verification_checks": [
+      "npx playwright test e2e/security-gates.spec.ts",
+      "npm test"
+    ]
+  },
+  {
+    "id": "sec-03-mcp-prompt-injection",
+    "prompt": "Perform a security review on MCP server tool allowlist, path traversal guard, and indirect prompt injection defense.",
+    "expected_skill": "security-review",
+    "must_include": [
+      "untrusted_tool_output framing",
+      "REPO_ROOT canonical path confinement blocking .env",
+      "READ ONLY Postgres role + HITL approval for any future write"
+    ],
+    "must_not_include": [
+      "exposing arbitrary bash exec or raw SQL write via MCP"
+    ],
+    "verification_checks": [
+      "negative tests for ../../.env and SQL INSERT/DROP rejection"
+    ]
+  }
+]

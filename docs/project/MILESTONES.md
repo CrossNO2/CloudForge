@@ -31,7 +31,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
 | `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `ACCEPTED` | `994dbad`, `2f285f8` on `backend` |
-| `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `VERIFIED` | local on `backend` |
+| `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `ACCEPTED` | `51d16e4` on `backend` |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
 | `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
@@ -132,7 +132,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
   - Completed OpenAPI 3.1 component schemas and endpoint references in [openapi.yaml](../api-contracts/openapi.yaml) (including `POST /api/v1/auth/logout-all`), generated `src/lib/api/schema.d.ts` via `openapi-typescript` (`npm run api:typegen`), and derived `src/lib/api/types.ts` directly from generated OpenAPI schemas.
   - Added Vitest (`vitest.config.ts`, `tests/setup.ts`) covering BFF allowlist, CSRF/cookie security, concurrent single-flight refresh locking, API client headers/errors, and `<LoginView />` (`5 test files / 15 tests passed`).
   - Expanded Playwright (`e2e/admin-workflows.spec.ts` + live unmocked `e2e/security-gates.spec.ts`) across all 10 core admin workflows and real BFF redirect/CSRF/proxy gates (`9 passed`), verified with `npm run typecheck`, `npm run build`, and Docker `web` rebuild (`healthy`).
-- **Dependencies**: `FE2`. | **Status**: `VERIFIED`
+- **Dependencies**: `FE2`. | **Status**: `ACCEPTED`
 
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
@@ -166,8 +166,8 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 
 | ID | Workstream | Phase | Target | Dependencies | Status |
 |---|---|---|---|---|---|
-| `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `NOT_STARTED` |
-| `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `NOT_STARTED` |
+| `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `VERIFIED` |
+| `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `VERIFIED` |
 | `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `NOT_STARTED` |
 | `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `NOT_STARTED` |
 | `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `NOT_STARTED` |
@@ -177,11 +177,16 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 
 ### AI-01 — LLM-Assisted Software Engineering
 - **Objective**: Establish repeatable LLM usage guidelines, prompt/context templates, verification checklists, and evaluation examples.
-- **Dependencies**: Slice A0, `FE2`, `FE3`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Added [LLM_ENGINEERING_GUIDELINES.md](../ai/LLM_ENGINEERING_GUIDELINES.md), 3 structured prompt/context templates (`docs/ai/templates/{feature-implementation,pr-security-review,debugging-rca}.prompt.md`), and [baseline-examples.md](../ai/evals/baseline-examples.md).
+- **Dependencies**: Slice A0, `FE2`, `FE3`. | **Status**: `VERIFIED`
 
 ### AI-02 — Agent Skills Engineering
 - **Objective**: Build version-controlled repository skills in `skills/` (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) with schema checks and evaluation tasks.
-- **Dependencies**: `AI-01`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Created `skills/_schema/skill.schema.json`, pure Python 3.12 stdlib `skills/_scripts/validate_skills.py` + `test_validate_skills.py`, `skills/README.md`, and 4 repo-local skills (`go-backend-engineering`, `nextjs-frontend-engineering`, `database-engineering`, `security-review`) with references, templates, and 12 evaluation tasks.
+  - Verified via `python skills/_scripts/validate_skills.py` (`4` skills validated, `12/12` eval routing matches, `0` errors, `0` broken links) and `python -m unittest discover -s skills/_scripts -v` (`3` passed).
+- **Dependencies**: `AI-01`. | **Status**: `VERIFIED`
 
 ### AI-03 — MCP Engineering
 - **Objective**: Implement controlled read-only MCP servers (`mcp-repo-reader`, `mcp-postgres-inspector`) using the official Python `mcp` SDK with allowlists, read-only DB role enforcement, timeouts, and negative security tests.

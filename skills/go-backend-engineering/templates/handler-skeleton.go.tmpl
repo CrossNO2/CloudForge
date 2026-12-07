@@ -1,0 +1,43 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// CreateResourceSkeleton demonstrates CloudForge's Chi handler pattern:
+// propagate r.Context(), enforce JWT club scope, validate input, and write ErrorEnvelope on failure.
+func (h *Handler) CreateResourceSkeleton(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	clubID := chi.URLParam(r, "club_id")
+	if clubID == "" {
+		h.writeError(w, r, http.StatusBadRequest, "INVALID_CLUB_ID", "club_id path parameter is required")
+		return
+	}
+
+	claims, ok := ClaimsFromContext(ctx)
+	if !ok || !claims.HasClubAccess(clubID) {
+		h.writeError(w, r, http.StatusForbidden, "FORBIDDEN", "insufficient club scope")
+		return
+	}
+
+	var req CreateResourceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, "INVALID_JSON", "malformed request payload")
+		return
+	}
+	if err := h.validator.StructCtx(ctx, req); err != nil {
+		h.writeError(w, r, http.StatusUnprocessableEntity, "VALIDATION_FAILED", err.Error())
+		return
+	}
+
+	out, err := h.service.CreateResource(ctx, claims.AccountID, clubID, req)
+	if err != nil {
+		h.handleDomainError(w, r, err)
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, out)
+}

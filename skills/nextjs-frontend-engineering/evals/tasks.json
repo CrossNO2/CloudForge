@@ -1,0 +1,54 @@
+[
+  {
+    "id": "fe-01-server-component-feature",
+    "prompt": "Add a Next.js App Router Server Component page in app/(dashboard)/ that preloads initial data with serverBackendFetch and passes it to a src/features/* client view.",
+    "expected_skill": "nextjs-frontend-engineering",
+    "must_include": [
+      "getServerSession() and serverBackendFetch() in Server Component",
+      "no JWT forwarded into client props",
+      "Vietnamese default UI strings via useLocale()"
+    ],
+    "must_not_include": [
+      "localStorage token reads",
+      "NEXT_PUBLIC_*_SERVICE_URL"
+    ],
+    "verification_checks": [
+      "npm run typecheck",
+      "npm run build"
+    ]
+  },
+  {
+    "id": "fe-02-bff-allowlist-csrf",
+    "prompt": "Add a new allowlisted POST route in apps/web Next.js BFF Route Handler allowlist and write a Vitest CSRF check.",
+    "expected_skill": "nextjs-frontend-engineering",
+    "must_include": [
+      "explicit method + regex in ALLOWLIST_RULES",
+      "X-Requested-With: ClubHub-BFF and double-submit X-CSRF-Token assertions",
+      "Vitest unit test coverage"
+    ],
+    "must_not_include": [
+      "wildcard proxy forwarding without allowlist"
+    ],
+    "verification_checks": [
+      "npm test",
+      "npm run typecheck"
+    ]
+  },
+  {
+    "id": "fe-03-openapi-e2e",
+    "prompt": "Update openapi.yaml response schema, regenerate schema.d.ts via openapi-typescript, and add a Playwright E2E flow.",
+    "expected_skill": "nextjs-frontend-engineering",
+    "must_include": [
+      "npm run api:typegen",
+      "types.ts derived from components[\"schemas\"]",
+      "Playwright assertion verifying localStorage remains empty"
+    ],
+    "must_not_include": [
+      "manual duplicate TypeScript interface drifting from schema.d.ts"
+    ],
+    "verification_checks": [
+      "npm run api:typegen",
+      "npx playwright test"
+    ]
+  }
+]

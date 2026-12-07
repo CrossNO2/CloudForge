@@ -1,0 +1,55 @@
+[
+  {
+    "id": "go-01-scoped-handler",
+    "prompt": "Implement a Chi HTTP handler in member-service with sqlc and pgxpool that filters members by club_id and department_id.",
+    "expected_skill": "go-backend-engineering",
+    "must_include": [
+      "chi.URLParam(r, \"club_id\")",
+      "r.Context()",
+      "department_id scope for DEPARTMENT_LEADER",
+      "ErrorEnvelope with request_id"
+    ],
+    "must_not_include": [
+      "trust club_id from JSON body over JWT",
+      "cross-DB query to identity_db"
+    ],
+    "verification_checks": [
+      "gofmt -l .",
+      "go vet ./...",
+      "go test -count=1 -race ./..."
+    ]
+  },
+  {
+    "id": "go-02-idempotent-post",
+    "prompt": "Add Idempotency-Key SHA-256 verification to an event-service Go backend API endpoint inside a pgx transaction.",
+    "expected_skill": "go-backend-engineering",
+    "must_include": [
+      "Idempotency-Key header lookup",
+      "SHA-256 payload mismatch returns 409 CONFLICT",
+      "single pgx.Tx around mutation and audit_logs"
+    ],
+    "must_not_include": [
+      "context.Background() inside request path"
+    ],
+    "verification_checks": [
+      "go test -count=1 -race ./...",
+      "go build ./cmd/server"
+    ]
+  },
+  {
+    "id": "go-03-race-test",
+    "prompt": "Write a Go service race test verifying concurrent seat reservation in event-service respects event capacity.",
+    "expected_skill": "go-backend-engineering",
+    "must_include": [
+      "goroutines launching concurrent requests",
+      "only capacity number succeed, extras return 409",
+      "executed with -race flag"
+    ],
+    "must_not_include": [
+      "t.Skip() masking missing DB in local verification"
+    ],
+    "verification_checks": [
+      "go test -v -count=1 -race ./..."
+    ]
+  }
+]

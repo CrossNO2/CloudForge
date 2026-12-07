@@ -1,0 +1,52 @@
+[
+  {
+    "id": "db-01-additive-migration",
+    "prompt": "Create a 000003 golang-migrate PostgreSQL schema migration adding an optional bio column and club index to member_db.",
+    "expected_skill": "database-engineering",
+    "must_include": [
+      "new sequential 000003 up and down migration files",
+      "does not modify 000001 or 000002",
+      "reversible down.sql and schema_migrations verification"
+    ],
+    "must_not_include": [
+      "editing applied migration 000001",
+      "hard DELETE on member history"
+    ],
+    "verification_checks": [
+      "migrate up / down 1 / up",
+      "go test -count=1 -race ./..."
+    ]
+  },
+  {
+    "id": "db-02-partial-unique-constraint",
+    "prompt": "Review an organization_db department assignment schema constraint ensuring one active department per member using a partial unique index and FOR UPDATE lock.",
+    "expected_skill": "database-engineering",
+    "must_include": [
+      "partial unique index WHERE end_date IS NULL",
+      "atomic transaction closing prior assignment before insert",
+      "FOR UPDATE concurrency handling"
+    ],
+    "must_not_include": [
+      "application-only check without database unique constraint"
+    ],
+    "verification_checks": [
+      "PostgreSQL concurrent assignment test"
+    ]
+  },
+  {
+    "id": "db-03-explain-analyze",
+    "prompt": "Investigate a slow club member filter query in PostgreSQL using EXPLAIN ANALYZE and recommend composite indexing.",
+    "expected_skill": "database-engineering",
+    "must_include": [
+      "EXPLAIN (ANALYZE, BUFFERS)",
+      "club_id leading composite index analysis",
+      "Seq Scan vs Index Scan comparison"
+    ],
+    "must_not_include": [
+      "cross-database SQL JOIN across services"
+    ],
+    "verification_checks": [
+      "re-run EXPLAIN ANALYZE showing index usage"
+    ]
+  }
+]

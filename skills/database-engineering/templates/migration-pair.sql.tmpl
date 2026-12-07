@@ -1,0 +1,20 @@
+-- File: services/<service>/migrations/00000N_<description>.up.sql
+BEGIN;
+
+ALTER TABLE example_entities
+    ADD COLUMN IF NOT EXISTS optional_note TEXT;
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_example_entities_club_status
+    ON example_entities (club_id, status);
+
+COMMIT;
+
+-- File: services/<service>/migrations/00000N_<description>.down.sql
+BEGIN;
+
+DROP INDEX IF EXISTS idx_example_entities_club_status;
+
+ALTER TABLE example_entities
+    DROP COLUMN IF EXISTS optional_note;
+
+COMMIT;

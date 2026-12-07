@@ -1,0 +1,42 @@
+"use client";
+
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiRequest } from "@/lib/api/client";
+import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
+
+interface FeatureResourceResponse {
+  data: Array<{ id: string; name: string }>;
+}
+
+export function FeatureViewSkeleton({
+  initialData,
+  initialClubId,
+}: {
+  initialData?: FeatureResourceResponse | null;
+  initialClubId?: string | null;
+}) {
+  const { activeClubId } = useAuth();
+  const { t } = useLocale();
+
+  const query = useQuery({
+    queryKey: ["feature-resource", activeClubId],
+    enabled: Boolean(activeClubId),
+    initialData: initialClubId && initialClubId === activeClubId && initialData ? initialData : undefined,
+    queryFn: () => apiRequest<FeatureResourceResponse>(`/api/v1/clubs/${activeClubId}/resources`),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("nav.dashboard")}</CardTitle>
+        <CardDescription>Scoped to activeClubId via Next.js BFF</CardDescription>
+      </CardHeader>
+      <CardContent className="text-xs">
+        {(query.data?.data ?? []).length} items loaded
+      </CardContent>
+    </Card>
+  );
+}
