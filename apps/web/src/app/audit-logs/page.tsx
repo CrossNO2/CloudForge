@@ -11,9 +11,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiRequest } from "@/lib/api/client";
 import type { AuditLogPage } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
 
 export default function AuditLogsPage() {
   const { activeClubId, canViewAuditLogs } = useAuth();
+  const { t } = useLocale();
   const [actionFilter, setActionFilter] = useState("");
   const [entityFilter, setEntityFilter] = useState("");
 
@@ -33,8 +35,8 @@ export default function AuditLogsPage() {
       <AdminShell>
         <Card>
           <CardHeader>
-            <CardTitle>Access Denied</CardTitle>
-            <CardDescription>Audit log inspection is restricted to SUPER_ADMIN and CLUB_ADMIN.</CardDescription>
+            <CardTitle>{t("audit.deniedTitle")}</CardTitle>
+            <CardDescription>{t("audit.deniedDesc")}</CardDescription>
           </CardHeader>
         </Card>
       </AdminShell>
@@ -45,31 +47,27 @@ export default function AuditLogsPage() {
     <AdminShell>
       <div className="space-y-5">
         <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">
-            Audit Logs &amp; Compliance Trail
-          </h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Federated immutable logs across identity, member, organization, event, and attendance databases.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("audit.title")}</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("audit.subtitle")}</p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Audit Console Stream</CardTitle>
-            <CardDescription>Monospace event log aggregated in descending chronological order</CardDescription>
+            <CardTitle>{t("audit.streamTitle")}</CardTitle>
+            <CardDescription>{t("audit.streamDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-3">
               <Input
                 aria-label="Filter by action"
-                placeholder="Filter by action (e.g. EVENT_PUBLISHED)"
+                placeholder={t("audit.filterAction")}
                 value={actionFilter}
                 onChange={(e) => setActionFilter(e.target.value)}
                 className="max-w-xs font-mono text-xs"
               />
               <Input
                 aria-label="Filter by entity_type"
-                placeholder="Filter by entity_type (e.g. member)"
+                placeholder={t("audit.filterEntity")}
                 value={entityFilter}
                 onChange={(e) => setEntityFilter(e.target.value)}
                 className="max-w-xs font-mono text-xs"
@@ -79,11 +77,11 @@ export default function AuditLogsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>Metadata</TableHead>
-                  <TableHead>Timestamp</TableHead>
+                  <TableHead>{t("audit.col.service")}</TableHead>
+                  <TableHead>{t("audit.col.action")}</TableHead>
+                  <TableHead>{t("audit.col.entity")}</TableHead>
+                  <TableHead>{t("audit.col.metadata")}</TableHead>
+                  <TableHead>{t("audit.col.timestamp")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -98,7 +96,7 @@ export default function AuditLogsPage() {
                 ) : (logsQuery.data?.data ?? []).length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-xs text-[var(--jb-text-secondary)]">
-                      No matching audit events recorded
+                      {t("audit.empty")}
                     </TableCell>
                   </TableRow>
                 ) : (

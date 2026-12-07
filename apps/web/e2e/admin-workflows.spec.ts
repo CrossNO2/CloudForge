@@ -240,7 +240,7 @@ test.describe("ClubHub Admin Console Workflows", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByText("42")).toBeVisible();
     await expect(page.getByText("80.0%")).toBeVisible();
-    await expect(page.getByText("Ban My Thuat")).toBeVisible();
+    await expect(page.getByText("Ban My Thuat").first()).toBeVisible();
 
     // Navigate to Members & test Zod validation + creation
     await page.getByRole("link", { name: "Members" }).click();
@@ -325,5 +325,27 @@ test.describe("ClubHub Admin Console Workflows", () => {
 
     await page.goto("/audit-logs");
     await expect(page.getByText("Access Denied")).toBeVisible();
+  });
+
+  test("User can toggle Vietnamese/English language and Dark/Light color theme", async ({ page }) => {
+    await page.goto("/login");
+
+    // Default html has dark class and en locale
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(page.getByRole("button", { name: "Sign in to Admin Console" })).toBeVisible();
+
+    // Toggle to Vietnamese
+    await page.getByRole("button", { name: "Toggle language" }).click();
+    await expect(page.getByRole("button", { name: "Đăng nhập vào Admin Console" })).toBeVisible();
+
+    // Toggle to Light mode
+    await page.getByRole("button", { name: "Toggle color theme" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+
+    // Toggle back to English + Dark mode
+    await page.getByRole("button", { name: "Toggle language" }).click();
+    await page.getByRole("button", { name: "Toggle color theme" }).click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(page.getByRole("button", { name: "Sign in to Admin Console" })).toBeVisible();
   });
 });

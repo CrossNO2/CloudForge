@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Search, UserPlus } from "lucide-react";
+import { Download, Search, UserPlus } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { MemberListPage, MemberStatus, MemberView, StatusHistoryView } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
+import { cn } from "@/lib/utils";
 
 const createMemberSchema = z.object({
   member_code: z.string().min(1, "Member code is required").max(50),
@@ -50,8 +52,16 @@ function statusBadgeVariant(status: MemberStatus) {
   }
 }
 
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function MembersPage() {
   const { activeClubId, isClubWideAdmin } = useAuth();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -107,6 +117,7 @@ export default function MembersPage() {
       createForm.reset();
       setFeedback("Member created successfully.");
       queryClient.invalidateQueries({ queryKey: ["members", activeClubId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Create failed"),
   });
@@ -122,46 +133,119 @@ export default function MembersPage() {
       setFeedback("Member status transitioned.");
       queryClient.invalidateQueries({ queryKey: ["members", activeClubId] });
       queryClient.invalidateQueries({ queryKey: ["member-history", activeClubId, selectedMemberId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Transition failed"),
   });
 
   const selectedMember = (membersQuery.data?.data ?? []).find((m) => m.id === selectedMemberId) ?? null;
 
+  const exportCsv = () => {
+    const rows = membersQuery.data?.data ?? [];
+    if (rows.length === 0) return;
+    const esc = (val: string | undefined) => `"${(val ?? "").replace(/"/g, '""')}"`;
+    const csv = [
+      ["member_code", "full_name", "email", "phone", "status", "missing_from_source"].join(","),
+      ...rows.map((m) =>
+        [
+          esc(m.member_code),
+          esc(m.full_name),
+          esc(m.email),
+          esc(m.phone),
+          esc(m.status),
+          String(m.missing_from_source),
+        ].join(","),
+      ),
+    ].join("\n");
+    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cloudforge-members.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const quickTabs: Array<{ id: string; label: string; status: string; missing: boolean }> = [
+    { id: "all", label: t("members.tab.all"), status: "", missing: false },
+    { id: "ACTIVE", label: "ACTIVE", status: "ACTIVE", missing: false },
+    { id: "ON_LEAVE", label: "ON_LEAVE", status: "ON_LEAVE", missing: false },
+    { id: "ALUMNI", label: "ALUMNI", status: "ALUMNI", missing: false },
+    { id: "INACTIVE", label: "INACTIVE", status: "INACTIVE", missing: false },
+    { id: "missing", label: t("members.tab.missing"), status: "", missing: true },
+  ];
+
+  const activeTabId = missingOnly ? "missing" : statusFilter || "all";
+
   return (
     <AdminShell>
       <div className="space-y-5">
-        <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">Member Management</h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Search club members, create profiles, inspect missing-from-source flags, and manage lifecycle history.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--jb-border-subtle)] pb-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("members.title")}</h1>
+            <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("members.subtitle")}</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportCsv}
+            disabled={(membersQuery.data?.data ?? []).length === 0}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t("members.exportCsv")}
+          </Button>
         </div>
 
         <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
 
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <CardHeader>
+            <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle>Member Directory</CardTitle>
-                  <CardDescription>Scoped automatically to your active club or department</CardDescription>
+                  <CardTitle>{t("members.dirTitle")}</CardTitle>
+                  <CardDescription>{t("members.dirDesc")}</CardDescription>
                 </div>
                 {membersQuery.data?.pagination && (
                   <Badge variant="secondary" className="font-mono">
-                    {membersQuery.data.pagination.total_items} total
+                    {membersQuery.data.pagination.total_items}
                   </Badge>
                 )}
               </div>
+
+              {/* zooba-inspired Underlined Status Tabs */}
+              <div className="mt-3 flex flex-wrap gap-1 border-b border-[var(--jb-border-subtle)]">
+                {quickTabs.map((tab) => {
+                  const isActive = activeTabId === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(tab.status);
+                        setMissingOnly(tab.missing);
+                      }}
+                      className={cn(
+                        "cursor-pointer border-b-2 px-3 py-1.5 text-xs font-medium transition-colors duration-150",
+                        isActive
+                          ? "border-b-[var(--jb-accent)] text-[var(--jb-accent)]"
+                          : "border-b-transparent text-[var(--jb-text-secondary)] hover:text-[var(--jb-text)]",
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+
+            <CardContent className="space-y-4 pt-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-52 max-w-xs">
                   <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-[var(--jb-text-muted)]" />
                   <Input
                     aria-label="Search members"
-                    placeholder="Search member_code, full_name, email..."
+                    placeholder={t("members.searchPlaceholder")}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-8"
@@ -170,10 +254,13 @@ export default function MembersPage() {
                 <Select
                   aria-label="Filter by status"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setMissingOnly(false);
+                  }}
                   className="w-40"
                 >
-                  <option value="">All statuses</option>
+                  <option value="">{t("members.allStatuses")}</option>
                   {(["ACTIVE", "SUSPENDED", "ON_LEAVE", "ALUMNI", "INACTIVE", "REJOINED"] as MemberStatus[]).map(
                     (st) => (
                       <option key={st} value={st}>
@@ -189,18 +276,18 @@ export default function MembersPage() {
                     onChange={(e) => setMissingOnly(e.target.checked)}
                     className="cursor-pointer accent-[var(--jb-accent)]"
                   />
-                  Missing from spreadsheet
+                  {t("members.missingLabel")}
                 </label>
               </div>
 
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Full Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t("members.col.code")}</TableHead>
+                    <TableHead>{t("members.col.name")}</TableHead>
+                    <TableHead>{t("members.col.email")}</TableHead>
+                    <TableHead>{t("members.col.status")}</TableHead>
+                    <TableHead className="text-right">{t("members.col.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -215,7 +302,7 @@ export default function MembersPage() {
                   ) : (membersQuery.data?.data ?? []).length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center text-xs text-[var(--jb-text-secondary)]">
-                        No matching members found
+                        {t("members.empty")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -225,17 +312,24 @@ export default function MembersPage() {
                         className={selectedMemberId === m.id ? "bg-[var(--jb-selection)]/40" : undefined}
                       >
                         <TableCell className="font-mono text-xs font-medium">{m.member_code}</TableCell>
-                        <TableCell className="font-medium">{m.full_name}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--jb-accent-tint)] font-mono text-[11px] font-bold text-[var(--jb-accent)]">
+                              {getInitials(m.full_name)}
+                            </span>
+                            <span className="font-medium">{m.full_name}</span>
+                          </div>
+                        </TableCell>
                         <TableCell className="text-xs text-[var(--jb-text-secondary)]">{m.email ?? "—"}</TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
                             <Badge variant={statusBadgeVariant(m.status)}>{m.status}</Badge>
-                            {m.missing_from_source && <Badge variant="warning">Missing Sync</Badge>}
+                            {m.missing_from_source && <Badge variant="warning">{t("members.tab.missing")}</Badge>}
                           </div>
                         </TableCell>
                         <TableCell className="text-right">
                           <Button variant="ghost" size="sm" onClick={() => setSelectedMemberId(m.id)}>
-                            History / Status
+                            {t("members.historyBtn")}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -251,14 +345,14 @@ export default function MembersPage() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <UserPlus className="h-4 w-4 text-[var(--jb-accent)]" />
-                  <CardTitle>Add Member</CardTitle>
+                  <CardTitle>{t("members.addTitle")}</CardTitle>
                 </div>
-                <CardDescription>Validates unique member_code in club scope</CardDescription>
+                <CardDescription>{t("members.addDesc")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={createForm.handleSubmit((v) => createMutation.mutate(v))} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="member_code">Member Code</Label>
+                    <Label htmlFor="member_code">{t("members.form.code")}</Label>
                     <Input id="member_code" placeholder="CF001" {...createForm.register("member_code")} />
                     {createForm.formState.errors.member_code && (
                       <p role="alert" className="text-xs text-[var(--jb-danger-text)]">
@@ -267,7 +361,7 @@ export default function MembersPage() {
                     )}
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="full_name">Full Name</Label>
+                    <Label htmlFor="full_name">{t("members.form.fullName")}</Label>
                     <Input id="full_name" placeholder="Nguyen Van A" {...createForm.register("full_name")} />
                     {createForm.formState.errors.full_name && (
                       <p role="alert" className="text-xs text-[var(--jb-danger-text)]">
@@ -276,7 +370,7 @@ export default function MembersPage() {
                     )}
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="member_email">Email</Label>
+                    <Label htmlFor="member_email">{t("members.form.email")}</Label>
                     <Input id="member_email" placeholder="a@hau.edu.vn" {...createForm.register("email")} />
                     {createForm.formState.errors.email && (
                       <p role="alert" className="text-xs text-[var(--jb-danger-text)]">
@@ -285,11 +379,11 @@ export default function MembersPage() {
                     )}
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="member_phone">Phone</Label>
+                    <Label htmlFor="member_phone">{t("members.form.phone")}</Label>
                     <Input id="member_phone" placeholder="0901234567" {...createForm.register("phone")} />
                   </div>
                   <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-                    {createMutation.isPending ? "Creating..." : "Create Member"}
+                    {createMutation.isPending ? t("members.form.creating") : t("members.form.create")}
                   </Button>
                 </form>
               </CardContent>
@@ -298,7 +392,7 @@ export default function MembersPage() {
             {selectedMemberId && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Lifecycle Status &amp; History</CardTitle>
+                  <CardTitle>{t("members.historyTitle")}</CardTitle>
                   <CardDescription className="font-mono text-xs">
                     {selectedMember ? `${selectedMember.member_code} — ${selectedMember.full_name}` : selectedMemberId}
                   </CardDescription>
@@ -309,7 +403,7 @@ export default function MembersPage() {
                       onSubmit={transitionForm.handleSubmit((v) => transitionMutation.mutate(v))}
                       className="space-y-2 border-b border-[var(--jb-border-subtle)] pb-4"
                     >
-                      <Label htmlFor="transition-status">Transition Status</Label>
+                      <Label htmlFor="transition-status">{t("members.transitionLabel")}</Label>
                       <Select id="transition-status" {...transitionForm.register("to_status")}>
                         {(["ACTIVE", "SUSPENDED", "ON_LEAVE", "ALUMNI", "INACTIVE", "REJOINED"] as MemberStatus[]).map(
                           (st) => (
@@ -319,16 +413,16 @@ export default function MembersPage() {
                           ),
                         )}
                       </Select>
-                      <Input placeholder="Mandatory reason" {...transitionForm.register("reason")} />
+                      <Input placeholder={t("members.reasonPlaceholder")} {...transitionForm.register("reason")} />
                       <Button type="submit" size="sm" className="w-full" disabled={transitionMutation.isPending}>
-                        Update Status
+                        {t("members.updateStatus")}
                       </Button>
                     </form>
                   )}
 
                   <div className="space-y-2 max-h-52 overflow-y-auto">
                     {(historyQuery.data?.data ?? []).length === 0 ? (
-                      <div className="text-xs text-[var(--jb-text-muted)]">No status transitions logged yet</div>
+                      <div className="text-xs text-[var(--jb-text-muted)]">{t("members.noHistory")}</div>
                     ) : (
                       (historyQuery.data?.data ?? []).map((h) => (
                         <div

@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { AccountView, DepartmentView, RoleBinding } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
 
 const provisionSchema = z.object({
   email: z.string().email(),
@@ -29,6 +30,7 @@ type ProvisionValues = z.infer<typeof provisionSchema>;
 
 export default function AccountsPage() {
   const { activeClubId, activeClub, canViewAuditLogs, isSuperAdmin, account, roles } = useAuth();
+  const { t } = useLocale();
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const deptsQuery = useQuery({
@@ -94,10 +96,8 @@ export default function AccountsPage() {
       <AdminShell>
         <Card>
           <CardHeader>
-            <CardTitle>Restricted Area</CardTitle>
-            <CardDescription>
-              Only SUPER_ADMIN and CLUB_ADMIN can provision administrative accounts.
-            </CardDescription>
+            <CardTitle>{t("acc.restrictedTitle")}</CardTitle>
+            <CardDescription>{t("acc.restrictedDesc")}</CardDescription>
           </CardHeader>
         </Card>
       </AdminShell>
@@ -108,12 +108,8 @@ export default function AccountsPage() {
     <AdminShell>
       <div className="space-y-5">
         <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">
-            Account &amp; Permission Management
-          </h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Admin-only account provisioning (`BOARD_MEMBER`, `DEPARTMENT_LEADER`, `CLUB_ADMIN`). Public self-registration is disabled.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("acc.title")}</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("acc.subtitle")}</p>
         </div>
 
         <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
@@ -121,23 +117,24 @@ export default function AccountsPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Provision Club Admin Account</CardTitle>
+              <CardTitle>{t("acc.provisionTitle")}</CardTitle>
               <CardDescription>
-                Scoped inside {activeClub ? `${activeClub.code} — ${activeClub.name}` : activeClubId || "active club"}
+                {t("acc.provisionDesc")}{" "}
+                {activeClub ? `${activeClub.code} — ${activeClub.name}` : activeClubId || "active club"}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={form.handleSubmit((v) => provisionMutation.mutate(v))} className="space-y-3">
                 <div className="space-y-1">
-                  <Label htmlFor="acc-full-name">Full Name</Label>
+                  <Label htmlFor="acc-full-name">{t("acc.field.fullName")}</Label>
                   <Input id="acc-full-name" placeholder="Nguyen Minh" {...form.register("full_name")} />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="acc-email">Email</Label>
+                  <Label htmlFor="acc-email">{t("acc.field.email")}</Label>
                   <Input id="acc-email" type="email" placeholder="board@clubhub.edu" {...form.register("email")} />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="acc-password">Initial Password</Label>
+                  <Label htmlFor="acc-password">{t("acc.field.password")}</Label>
                   <Input
                     id="acc-password"
                     type="password"
@@ -146,7 +143,7 @@ export default function AccountsPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="acc-role">Role</Label>
+                  <Label htmlFor="acc-role">{t("acc.field.role")}</Label>
                   <Select id="acc-role" {...form.register("role_code")}>
                     {isSuperAdmin && <option value="CLUB_ADMIN">CLUB_ADMIN</option>}
                     <option value="BOARD_MEMBER">BOARD_MEMBER</option>
@@ -154,9 +151,9 @@ export default function AccountsPage() {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="acc-dept">Department (Required for DEPARTMENT_LEADER)</Label>
+                  <Label htmlFor="acc-dept">{t("acc.field.department")}</Label>
                   <Select id="acc-dept" {...form.register("department_id")}>
-                    <option value="">None / Club-wide role</option>
+                    <option value="">{t("acc.noneDept")}</option>
                     {(deptsQuery.data?.data ?? []).map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.code} — {d.name}
@@ -165,7 +162,7 @@ export default function AccountsPage() {
                   </Select>
                 </div>
                 <Button type="submit" className="w-full" disabled={provisionMutation.isPending}>
-                  Provision Admin Account
+                  {t("acc.submit")}
                 </Button>
               </form>
             </CardContent>
@@ -173,7 +170,7 @@ export default function AccountsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Current Admin Session Bindings</CardTitle>
+              <CardTitle>{t("acc.bindingsTitle")}</CardTitle>
               <CardDescription className="font-mono">{account?.email}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">

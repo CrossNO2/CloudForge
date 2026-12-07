@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,9 +15,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, apiRequest, makeIdempotencyKey } from "@/lib/api/client";
 import type { DataSourceView, SyncConflictView, SyncRunDetailView, SyncRunView } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
+import { cn } from "@/lib/utils";
+
+const STANDARD_MAPPINGS = [
+  { source: "MSSV", target: "member_code", sample: "CF-2026-001" },
+  { source: "Ho Ten", target: "full_name", sample: "Nguyen Van An" },
+  { source: "Email", target: "email", sample: "an.nguyen@cloudforge.local" },
+  { source: "SDT", target: "phone", sample: "0901234567" },
+];
 
 export default function SyncPage() {
   const { activeClubId, isClubWideAdmin } = useAuth();
+  const { locale, t } = useLocale();
   const queryClient = useQueryClient();
 
   const [sourceName, setSourceName] = useState("Club Roster Sheet");
@@ -116,7 +127,11 @@ export default function SyncPage() {
       }),
     onSuccess: (detail) => {
       setPreview(detail);
-      setMessage(`Sync run confirmed: status ${detail.sync_run.status}.`);
+      setMessage(
+        locale === "vi"
+          ? `Đã xác nhận đồng bộ: trạng thái ${detail.sync_run.status}.`
+          : `Sync run confirmed: status ${detail.sync_run.status}.`,
+      );
       queryClient.invalidateQueries({ queryKey: ["sync-runs", activeClubId] });
       queryClient.invalidateQueries({ queryKey: ["members", activeClubId] });
     },
@@ -138,26 +153,61 @@ export default function SyncPage() {
       <AdminShell>
         <Card>
           <CardHeader>
-            <CardTitle>Restricted Area</CardTitle>
-            <CardDescription>
-              Only CLUB_ADMIN, BOARD_MEMBER, or SUPER_ADMIN can manage spreadsheet synchronization.
-            </CardDescription>
+            <CardTitle>{t("sync.restrictedTitle")}</CardTitle>
+            <CardDescription>{t("sync.restrictedDesc")}</CardDescription>
           </CardHeader>
         </Card>
       </AdminShell>
     );
   }
 
+  const hasOpenConflicts = (preview?.conflicts ?? []).some((c) => c.resolution_status === "OPEN");
+  const isCompleted = preview?.sync_run.status === "COMPLETED";
+  const currentStep = isCompleted ? 4 : preview ? (hasOpenConflicts ? 3 : 4) : selectedSourceId ? 2 : 1;
+
+  const steps = [
+    { num: 1, label: t("sync.step1") },
+    { num: 2, label: t("sync.step2") },
+    { num: 3, label: t("sync.step3") },
+    { num: 4, label: t("sync.step4") },
+  ];
+
   return (
     <AdminShell>
       <div className="space-y-5">
         <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">
-            Spreadsheet Import &amp; Synchronization
-          </h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Preview .csv / .xlsx uploads, resolve field conflicts explicitly, and apply non-destructive updates with Idempotency-Key.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("sync.title")}</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("sync.subtitle")}</p>
+        </div>
+
+        {/* Flatfile-inspired 4-Step Wizard Stepper */}
+        <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface)] p-3 sm:grid-cols-4">
+          {steps.map((s) => {
+            const done = isCompleted || currentStep > s.num;
+            const active = !isCompleted && currentStep === s.num;
+            return (
+              <div
+                key={s.num}
+                className={cn(
+                  "flex items-center gap-2 rounded-[6px] px-2.5 py-2 text-xs font-medium",
+                  done
+                    ? "bg-[var(--jb-success-bg)] text-[var(--jb-success-text)]"
+                    : active
+                      ? "bg-[var(--jb-accent-tint)] text-[var(--jb-accent)]"
+                      : "text-[var(--jb-text-muted)]",
+                )}
+              >
+                {done ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ) : (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current font-mono text-[10px]">
+                    {s.num}
+                  </span>
+                )}
+                <span className="truncate">{s.label}</span>
+              </div>
+            );
+          })}
         </div>
 
         <FeedbackBanner message={message} onDismiss={() => setMessage(null)} />
@@ -165,13 +215,13 @@ export default function SyncPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>1. Data Source Configuration</CardTitle>
-              <CardDescription>Register a CSV or Excel template with custom column mappings</CardDescription>
+              <CardTitle>{t("sync.sourceCardTitle")}</CardTitle>
+              <CardDescription>{t("sync.sourceCardDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2 space-y-1">
-                  <Label htmlFor="sync-source-name">Source Name</Label>
+                  <Label htmlFor="sync-source-name">{t("sync.sourceName")}</Label>
                   <Input
                     id="sync-source-name"
                     value={sourceName}
@@ -179,7 +229,7 @@ export default function SyncPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="sync-source-type">Type</Label>
+                  <Label htmlFor="sync-source-type">{t("sync.sourceType")}</Label>
                   <Select
                     id="sync-source-type"
                     value={sourceType}
@@ -191,26 +241,26 @@ export default function SyncPage() {
                 </div>
               </div>
               <Button onClick={() => createSourceMutation.mutate()} disabled={createSourceMutation.isPending}>
-                Create Source
+                {t("sync.createSource")}
               </Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>2. Upload &amp; Preview (.csv / .xlsx)</CardTitle>
-              <CardDescription>Creates a PENDING run without modifying member records</CardDescription>
+              <CardTitle>{t("sync.uploadCardTitle")}</CardTitle>
+              <CardDescription>{t("sync.uploadCardDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor="sync-source-select">Select Source</Label>
+                <Label htmlFor="sync-source-select">{t("sync.selectSourceLabel")}</Label>
                 <Select
                   id="sync-source-select"
                   aria-label="Select Data Source"
                   value={selectedSourceId}
                   onChange={(e) => setSelectedSourceId(e.target.value)}
                 >
-                  <option value="">Choose data source...</option>
+                  <option value="">{t("sync.selectSourcePlaceholder")}</option>
                   {(sourcesQuery.data?.data ?? []).map((src) => (
                     <option key={src.id} value={src.id}>
                       {src.source_name} ({src.source_type})
@@ -219,7 +269,7 @@ export default function SyncPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="sync-file-input">Spreadsheet File</Label>
+                <Label htmlFor="sync-file-input">{t("sync.fileLabel")}</Label>
                 <Input
                   id="sync-file-input"
                   type="file"
@@ -228,17 +278,48 @@ export default function SyncPage() {
                 />
               </div>
               <Button onClick={() => previewMutation.mutate()} disabled={previewMutation.isPending}>
-                {previewMutation.isPending ? "Analyzing..." : "Upload & Preview"}
+                {previewMutation.isPending ? t("sync.analyzing") : t("sync.uploadPreviewBtn")}
               </Button>
             </CardContent>
           </Card>
         </div>
 
+        {/* Flatfile-inspired Column Mapping Preview */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("sync.mappingTitle")}</CardTitle>
+            <CardDescription>{t("sync.mappingDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {STANDARD_MAPPINGS.map((m) => (
+              <div
+                key={m.source}
+                className="rounded-[6px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] p-3 text-xs space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-semibold text-[var(--jb-text)]">{m.source}</span>
+                  <Badge variant="success">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {t("sync.confirmedMapping")}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--jb-accent)]">
+                  <ArrowRight className="h-3 w-3" />
+                  <span>{m.target}</span>
+                </div>
+                <div className="truncate font-mono text-[11px] text-[var(--jb-text-muted)]">e.g. {m.sample}</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
         {preview && (
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle>Preview Summary — {preview.sync_run.status}</CardTitle>
+                <CardTitle>
+                  {t("sync.previewTitle")} — {preview.sync_run.status}
+                </CardTitle>
                 <CardDescription className="font-mono">
                   Read: {preview.sync_run.total_read} | New: {preview.sync_run.created_count} | Updated:{" "}
                   {preview.sync_run.updated_count} | Conflicts: {preview.sync_run.conflict_count} | Errors:{" "}
@@ -248,10 +329,10 @@ export default function SyncPage() {
               {preview.sync_run.status === "PENDING" && (
                 <div className="flex gap-2">
                   <Button variant="outline" onClick={() => cancelMutation.mutate(preview.sync_run.id)}>
-                    Cancel Run
+                    {t("sync.cancelRun")}
                   </Button>
                   <Button onClick={() => confirmMutation.mutate(preview.sync_run.id)}>
-                    Confirm Sync
+                    {t("sync.confirmSync")}
                   </Button>
                 </div>
               )}
@@ -260,16 +341,16 @@ export default function SyncPage() {
               {(preview.conflicts ?? []).length > 0 && (
                 <div className="space-y-2">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--jb-warning-text)]">
-                    Detected Conflicts
+                    {t("sync.conflictsHeading")}
                   </h4>
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Field</TableHead>
-                        <TableHead>ClubHub Value</TableHead>
-                        <TableHead>Source Value</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Resolve</TableHead>
+                        <TableHead>{t("sync.col.field")}</TableHead>
+                        <TableHead>{t("sync.col.clubhub")}</TableHead>
+                        <TableHead>{t("sync.col.source")}</TableHead>
+                        <TableHead>{t("sync.col.status")}</TableHead>
+                        <TableHead className="text-right">{t("sync.col.resolve")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -297,7 +378,7 @@ export default function SyncPage() {
                                     })
                                   }
                                 >
-                                  Keep ClubHub
+                                  {t("sync.keepClubhub")}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -309,7 +390,7 @@ export default function SyncPage() {
                                     })
                                   }
                                 >
-                                  Use Source
+                                  {t("sync.useSource")}
                                 </Button>
                               </>
                             )}
@@ -359,7 +440,7 @@ export default function SyncPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Sync Runs</CardTitle>
+            <CardTitle>{t("sync.recentRuns")}</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>

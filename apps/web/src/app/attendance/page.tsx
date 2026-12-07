@@ -14,9 +14,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { AttendanceSessionView, EventListPage, MemberListPage, SessionAttendanceView } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
 
 export default function AttendancePage() {
   const { activeClubId, isClubWideAdmin } = useAuth();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
 
   const [selectedEventId, setSelectedEventId] = useState("");
@@ -168,21 +170,19 @@ export default function AttendancePage() {
     <AdminShell>
       <div className="space-y-5">
         <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">Admin-Managed Attendance</h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Manage multi-session attendance (`SCHEDULED` → `OPEN` → `CLOSED`), import registered participants, and audit corrections.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("att.title")}</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("att.subtitle")}</p>
         </div>
 
         <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
 
         <Card>
           <CardHeader>
-            <CardTitle>Select Event &amp; Session</CardTitle>
+            <CardTitle>{t("att.selectCardTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3 items-end">
             <div className="space-y-1 w-72">
-              <Label htmlFor="att-event-select">Event</Label>
+              <Label htmlFor="att-event-select">{t("att.eventLabel")}</Label>
               <Select
                 id="att-event-select"
                 value={selectedEventId}
@@ -191,7 +191,7 @@ export default function AttendancePage() {
                   setSelectedSessionId("");
                 }}
               >
-                <option value="">Select event...</option>
+                <option value="">{t("att.selectEvent")}</option>
                 {(eventsQuery.data?.data ?? []).map((ev) => (
                   <option key={ev.id} value={ev.id}>
                     {ev.title} ({ev.status})
@@ -202,11 +202,11 @@ export default function AttendancePage() {
             {selectedEventId && (
               <div className="flex flex-wrap gap-2 items-end">
                 <div className="space-y-1">
-                  <Label htmlFor="att-new-session">New Session Name</Label>
+                  <Label htmlFor="att-new-session">{t("att.newSessionLabel")}</Label>
                   <Input id="att-new-session" value={sessionName} onChange={(e) => setSessionName(e.target.value)} />
                 </div>
                 <Button onClick={() => createSessionMutation.mutate()} disabled={!sessionName.trim()}>
-                  Create Session
+                  {t("att.createSession")}
                 </Button>
               </div>
             )}
@@ -216,16 +216,16 @@ export default function AttendancePage() {
         {selectedEventId && (
           <Card>
             <CardHeader>
-              <CardTitle>Sessions</CardTitle>
+              <CardTitle>{t("att.sessionsTitle")}</CardTitle>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t("att.col.name")}</TableHead>
+                    <TableHead>{t("att.col.type")}</TableHead>
+                    <TableHead>{t("att.col.status")}</TableHead>
+                    <TableHead className="text-right">{t("att.col.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -242,7 +242,7 @@ export default function AttendancePage() {
                       <TableCell className="text-right space-x-1.5">
                         {s.status === "SCHEDULED" && (
                           <Button size="sm" onClick={() => sessionTransitionMutation.mutate({ id: s.id, action: "open" })}>
-                            Open
+                            {t("att.openBtn")}
                           </Button>
                         )}
                         {s.status === "OPEN" && (
@@ -251,11 +251,11 @@ export default function AttendancePage() {
                             variant="outline"
                             onClick={() => sessionTransitionMutation.mutate({ id: s.id, action: "close" })}
                           >
-                            Close
+                            {t("att.closeBtn")}
                           </Button>
                         )}
                         <Button size="sm" variant="ghost" onClick={() => setSelectedSessionId(s.id)}>
-                          Records
+                          {t("att.recordsBtn")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -270,25 +270,27 @@ export default function AttendancePage() {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle>Session Records — {recordsQuery.data.session.name}</CardTitle>
+                <CardTitle>
+                  {t("att.recordsTitle")} — {recordsQuery.data.session.name}
+                </CardTitle>
                 <CardDescription className="font-mono">
                   Status: {recordsQuery.data.session.status} | Corrections logged: {recordsQuery.data.change_history.length}
                 </CardDescription>
               </div>
               <Button variant="secondary" size="sm" onClick={() => bulkImportMutation.mutate()}>
-                Import Registered Participants
+                {t("att.importBtn")}
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2 items-end">
                 <div className="flex-1 min-w-56 space-y-1">
-                  <Label htmlFor="att-member-picker">Member</Label>
+                  <Label htmlFor="att-member-picker">{t("att.memberLabel")}</Label>
                   <Select
                     id="att-member-picker"
                     value={memberId}
                     onChange={(e) => setMemberId(e.target.value)}
                   >
-                    <option value="">Select member...</option>
+                    <option value="">{t("att.selectMember")}</option>
                     {(membersQuery.data?.data ?? []).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.member_code} — {m.full_name}
@@ -297,7 +299,7 @@ export default function AttendancePage() {
                   </Select>
                 </div>
                 <div className="w-40 space-y-1">
-                  <Label htmlFor="att-status-select">Status</Label>
+                  <Label htmlFor="att-status-select">{t("att.statusLabel")}</Label>
                   <Select
                     id="att-status-select"
                     value={status}
@@ -309,20 +311,18 @@ export default function AttendancePage() {
                   </Select>
                 </div>
                 <Button onClick={() => recordSingleMutation.mutate()} disabled={!memberId}>
-                  Record
+                  {t("att.recordBtn")}
                 </Button>
               </div>
 
               {isClubWideAdmin && (
                 <div className="rounded-[6px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] p-3 space-y-1.5">
-                  <Label htmlFor="att-correction-reason">
-                    Mandatory Audit Correction Reason (applied when correcting existing records below)
-                  </Label>
+                  <Label htmlFor="att-correction-reason">{t("att.reasonLabel")}</Label>
                   <Input
                     id="att-correction-reason"
                     value={correctionReason}
                     onChange={(e) => setCorrectionReason(e.target.value)}
-                    placeholder="Reason for overriding recorded attendance status..."
+                    placeholder={t("att.reasonPlaceholder")}
                   />
                 </div>
               )}
@@ -330,9 +330,9 @@ export default function AttendancePage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Member</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Correction (Club-wide Admin)</TableHead>
+                    <TableHead>{t("att.col.member")}</TableHead>
+                    <TableHead>{t("att.col.status")}</TableHead>
+                    <TableHead className="text-right">{t("att.col.correction")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -367,21 +367,21 @@ export default function AttendancePage() {
                                 variant="outline"
                                 onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "PRESENT" })}
                               >
-                                Mark Present
+                                {t("att.markPresent")}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "EXCUSED" })}
                               >
-                                Mark Excused
+                                {t("att.markExcused")}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "ABSENT" })}
                               >
-                                Mark Absent
+                                {t("att.markAbsent")}
                               </Button>
                             </>
                           )}
@@ -394,7 +394,7 @@ export default function AttendancePage() {
 
               {recordsQuery.data.change_history.length > 0 && (
                 <div className="space-y-2 pt-2">
-                  <div className="text-xs font-semibold text-[var(--jb-text)]">Correction Audit Trail</div>
+                  <div className="text-xs font-semibold text-[var(--jb-text)]">{t("att.auditTrailTitle")}</div>
                   <div className="space-y-1.5">
                     {recordsQuery.data.change_history.map((ch) => {
                       const rec = recordById.get(ch.attendance_record_id);

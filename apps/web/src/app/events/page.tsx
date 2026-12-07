@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApiError, apiRequest, makeIdempotencyKey } from "@/lib/api/client";
 import type { EventListPage, EventParticipantView, EventView, MemberListPage } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
 
 const createEventSchema = z.object({
   title: z.string().min(2, "Title is required"),
@@ -31,6 +32,7 @@ type CreateEventValues = z.infer<typeof createEventSchema>;
 
 export default function EventsPage() {
   const { activeClubId } = useAuth();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [memberIdInput, setMemberIdInput] = useState("");
@@ -138,10 +140,8 @@ export default function EventsPage() {
     <AdminShell>
       <div className="space-y-5">
         <div className="border-b border-[var(--jb-border-subtle)] pb-4">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">Event Management</h1>
-          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
-            Create events, manage lifecycle transitions, and register active members with atomic capacity protection.
-          </p>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">{t("events.title")}</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">{t("events.subtitle")}</p>
         </div>
 
         <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
@@ -149,24 +149,24 @@ export default function EventsPage() {
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>Club Events</CardTitle>
-              <CardDescription>Click Roster to manage participants by member name</CardDescription>
+              <CardTitle>{t("events.listTitle")}</CardTitle>
+              <CardDescription>{t("events.listDesc")}</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead className="w-40">Capacity</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t("events.col.title")}</TableHead>
+                    <TableHead className="w-40">{t("events.col.capacity")}</TableHead>
+                    <TableHead>{t("events.col.status")}</TableHead>
+                    <TableHead className="text-right">{t("events.col.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(eventsQuery.data?.data ?? []).length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-xs text-[var(--jb-text-secondary)]">
-                        No events created yet
+                        {t("events.empty")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -215,7 +215,7 @@ export default function EventsPage() {
                                 size="sm"
                                 onClick={() => transitionMutation.mutate({ id: ev.id, action: "publish" })}
                               >
-                                Publish
+                                {t("events.publish")}
                               </Button>
                             )}
                             {ev.status === "PUBLISHED" && (
@@ -224,11 +224,11 @@ export default function EventsPage() {
                                 variant="outline"
                                 onClick={() => transitionMutation.mutate({ id: ev.id, action: "complete" })}
                               >
-                                Complete
+                                {t("events.complete")}
                               </Button>
                             )}
                             <Button size="sm" variant="ghost" onClick={() => setSelectedEventId(ev.id)}>
-                              Roster
+                              {t("events.rosterBtn")}
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -245,21 +245,21 @@ export default function EventsPage() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <CalendarPlus className="h-4 w-4 text-[var(--jb-accent)]" />
-                  <CardTitle>Create Event (DRAFT)</CardTitle>
+                  <CardTitle>{t("events.createTitle")}</CardTitle>
                 </div>
               </CardHeader>
               <CardContent>
                 <form onSubmit={form.handleSubmit((v) => createMutation.mutate(v))} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="ev-title">Title</Label>
+                    <Label htmlFor="ev-title">{t("events.field.title")}</Label>
                     <Input id="ev-title" placeholder="Outdoor Sketching" {...form.register("title")} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="ev-location">Location</Label>
+                    <Label htmlFor="ev-location">{t("events.field.location")}</Label>
                     <Input id="ev-location" placeholder="HAU Courtyard" {...form.register("location")} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="ev-capacity">Capacity</Label>
+                    <Label htmlFor="ev-capacity">{t("events.field.capacity")}</Label>
                     <Input
                       id="ev-capacity"
                       type="number"
@@ -267,15 +267,15 @@ export default function EventsPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="ev-starts">Starts At</Label>
+                    <Label htmlFor="ev-starts">{t("events.field.startsAt")}</Label>
                     <Input id="ev-starts" type="datetime-local" {...form.register("starts_at")} />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="ev-ends">Ends At</Label>
+                    <Label htmlFor="ev-ends">{t("events.field.endsAt")}</Label>
                     <Input id="ev-ends" type="datetime-local" {...form.register("ends_at")} />
                   </div>
                   <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-                    Create Event
+                    {t("events.createBtn")}
                   </Button>
                 </form>
               </CardContent>
@@ -286,7 +286,7 @@ export default function EventsPage() {
                 <CardHeader>
                   <div className="flex items-center gap-2">
                     <UsersRound className="h-4 w-4 text-[var(--jb-success-text)]" />
-                    <CardTitle>Participants Roster</CardTitle>
+                    <CardTitle>{t("events.rosterTitle")}</CardTitle>
                   </div>
                   <CardDescription>{selectedEvent?.title ?? selectedEventId}</CardDescription>
                 </CardHeader>
@@ -297,7 +297,7 @@ export default function EventsPage() {
                       value={memberIdInput}
                       onChange={(e) => setMemberIdInput(e.target.value)}
                     >
-                      <option value="">Select member...</option>
+                      <option value="">{t("events.selectMember")}</option>
                       {(membersQuery.data?.data ?? []).map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.member_code} — {m.full_name}
@@ -309,12 +309,12 @@ export default function EventsPage() {
                       onClick={() => addParticipantMutation.mutate()}
                       disabled={!memberIdInput || addParticipantMutation.isPending}
                     >
-                      Register
+                      {t("events.registerBtn")}
                     </Button>
                   </div>
                   <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs">
                     {(participantsQuery.data?.data ?? []).length === 0 ? (
-                      <div className="text-[var(--jb-text-muted)]">No participants registered yet</div>
+                      <div className="text-[var(--jb-text-muted)]">{t("events.noParticipants")}</div>
                     ) : (
                       (participantsQuery.data?.data ?? []).map((p) => {
                         const member = memberById.get(p.member_id);

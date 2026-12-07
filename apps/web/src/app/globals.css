@@ -2,32 +2,36 @@
 
 :root {
   color-scheme: light;
-  --jb-canvas: #ffffff;
-  --jb-chrome: #f7f8fa;
+  --jb-canvas: #f4f6fa;
+  --jb-chrome: #ffffff;
   --jb-surface: #ffffff;
-  --jb-surface-subtle: #f2f4f8;
-  --jb-border: #d3d5db;
-  --jb-border-subtle: #e6e8ee;
-  --jb-hover: #ebecf0;
-  --jb-selection: #d4e2ff;
+  --jb-surface-subtle: #f1f4f9;
+  --jb-border: #d5d9e2;
+  --jb-border-subtle: #e6e9f0;
+  --jb-hover: #edf1f8;
+  --jb-selection: #e8efff;
   --jb-accent: #3574f0;
-  --jb-accent-hover: #2c64d8;
-  --jb-accent-tint: rgba(53, 116, 240, 0.1);
-  --jb-text: #080808;
-  --jb-text-secondary: #5a5d6b;
-  --jb-text-muted: #818594;
-  --jb-success-text: #1e7e34;
-  --jb-success-bg: #eaf7ee;
-  --jb-success-border: #b7e1c2;
-  --jb-warning-text: #945c00;
-  --jb-warning-bg: #fff6e5;
-  --jb-warning-border: #f3d08a;
-  --jb-danger-text: #c62828;
-  --jb-danger-bg: #fdecec;
-  --jb-danger-border: #f5b8b8;
-  --jb-purple-text: #6d3fd4;
-  --jb-purple-bg: #f3edff;
-  --jb-purple-border: #d6c2fa;
+  --jb-accent-hover: #2563eb;
+  --jb-accent-tint: rgba(53, 116, 240, 0.12);
+  --jb-text: #111827;
+  --jb-text-secondary: #4b5563;
+  --jb-text-muted: #6b7280;
+  --jb-success-text: #15803d;
+  --jb-success-bg: #ecfdf3;
+  --jb-success-border: #bbf7d0;
+  --jb-warning-text: #b45309;
+  --jb-warning-bg: #fffbeb;
+  --jb-warning-border: #fde68a;
+  --jb-danger-text: #b91c1c;
+  --jb-danger-bg: #fef2f2;
+  --jb-danger-border: #fecaca;
+  --jb-purple-text: #6d28d9;
+  --jb-purple-bg: #f5f3ff;
+  --jb-purple-border: #ddd6fe;
+  --jb-tile-rose: #ff4d6d;
+  --jb-tile-amber: #f59e0b;
+  --jb-tile-green: #16a34a;
+  --jb-tile-blue: #3574f0;
 }
 
 .dark {
@@ -58,6 +62,10 @@
   --jb-purple-text: #a57bf5;
   --jb-purple-bg: rgba(165, 123, 245, 0.16);
   --jb-purple-border: rgba(165, 123, 245, 0.36);
+  --jb-tile-rose: #e35d6a;
+  --jb-tile-amber: #e09b3d;
+  --jb-tile-green: #57965c;
+  --jb-tile-blue: #3574f0;
 }
 
 @theme inline {
@@ -81,6 +89,12 @@ body {
   color: var(--jb-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.bg-dot-grid {
+  background-color: var(--jb-surface-subtle);
+  background-image: radial-gradient(var(--jb-border) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 /* JetBrains thin IDE scrollbars */

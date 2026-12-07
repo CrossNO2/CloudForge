@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Layers, LockKeyhole, Moon, Shield, Sun, Terminal } from "lucide-react";
+import { Eye, EyeOff, Languages, Layers, LockKeyhole, Moon, Shield, Sun, Terminal } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/session";
+import { useLocale } from "@/lib/i18n/locale";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { locale, toggleLocale, t } = useLocale();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -44,32 +46,43 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) {
-          setServerError("Account is temporarily locked due to repeated failed attempts. Try again later.");
+          setServerError(t("login.lockedError"));
           return;
         }
         setServerError(err.message);
         return;
       }
-      setServerError("Unable to reach identity-service. Please verify backend services are running.");
+      setServerError(t("login.unreachable"));
     }
   };
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--jb-canvas)] px-4 py-8">
-      <div className="absolute top-4 right-4">
+      <div className="absolute top-4 right-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleLocale}
+          aria-label="Toggle language"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--jb-border)] bg-[var(--jb-chrome)] px-2.5 font-mono text-[11px] font-semibold text-[var(--jb-text)] hover:bg-[var(--jb-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jb-accent)]"
+        >
+          <Languages className="h-3.5 w-3.5 text-[var(--jb-accent)]" />
+          <span className={locale === "vi" ? "text-[var(--jb-accent)]" : "text-[var(--jb-text-muted)]"}>VI</span>
+          <span>/</span>
+          <span className={locale === "en" ? "text-[var(--jb-accent)]" : "text-[var(--jb-text-muted)]"}>EN</span>
+        </button>
+
         <button
           type="button"
           onClick={toggleTheme}
           aria-label="Toggle color theme"
-          className="inline-flex h-8 items-center gap-1.5 cursor-pointer rounded-[6px] border border-[var(--jb-border)] bg-[var(--jb-chrome)] px-2.5 text-xs font-medium text-[var(--jb-text-secondary)] hover:bg-[var(--jb-hover)] hover:text-[var(--jb-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jb-accent)]"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--jb-border)] bg-[var(--jb-chrome)] px-2.5 text-xs font-medium text-[var(--jb-text-secondary)] hover:bg-[var(--jb-hover)] hover:text-[var(--jb-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jb-accent)]"
         >
           {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          <span>{theme === "dark" ? "Light" : "Dark"}</span>
+          <span>{theme === "dark" ? t("shell.themeLight") : t("shell.themeDark")}</span>
         </button>
       </div>
 
       <Card className="grid w-full max-w-3xl overflow-hidden border-[var(--jb-border)] bg-[var(--jb-surface)] shadow-lg md:grid-cols-5">
-        {/* JetBrains Welcome Left Panel */}
         <div className="flex flex-col justify-between border-b border-[var(--jb-border-subtle)] bg-[var(--jb-chrome)] p-6 md:col-span-2 md:border-r md:border-b-0">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
@@ -82,46 +95,39 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <p className="text-xs leading-relaxed text-[var(--jb-text-secondary)]">
-              Unified operational console for <span className="font-medium text-[var(--jb-text)]">CLB Vẽ HAU</span> &amp; multi-club CloudForge administration.
-            </p>
+            <p className="text-xs leading-relaxed text-[var(--jb-text-secondary)]">{t("login.tagline")}</p>
           </div>
 
           <div className="mt-6 space-y-2.5 border-t border-[var(--jb-border-subtle)] pt-4 text-[11px] text-[var(--jb-text-secondary)]">
             <div className="flex items-center gap-2">
               <Layers className="h-3.5 w-3.5 text-[var(--jb-accent)] shrink-0" />
-              <span>6 isolated Go microservices behind Next.js BFF</span>
+              <span>{t("login.feat1")}</span>
             </div>
             <div className="flex items-center gap-2">
               <LockKeyhole className="h-3.5 w-3.5 text-[var(--jb-purple-text)] shrink-0" />
-              <span>Scoped RBAC: SUPER_ADMIN, CLUB_ADMIN, BOARD_MEMBER, DEPARTMENT_LEADER</span>
+              <span>{t("login.feat2")}</span>
             </div>
             <div className="flex items-center gap-2">
               <Terminal className="h-3.5 w-3.5 text-[var(--jb-success-text)] shrink-0" />
-              <span>Audited state transitions &amp; idempotent sync</span>
+              <span>{t("login.feat3")}</span>
             </div>
           </div>
         </div>
 
-        {/* Sign-in Right Form */}
         <div className="p-2 md:col-span-3">
           <CardHeader className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-mono text-[var(--jb-accent)]">
               <Shield className="h-4 w-4" />
-              <span>WELCOME BACK</span>
+              <span>{t("login.welcome")}</span>
             </div>
-            <CardTitle className="text-lg font-semibold text-[var(--jb-text)]">
-              ClubHub Admin Sign In
-            </CardTitle>
-            <CardDescription>
-              Sign in with your authorized administrator credentials to open the club workspace.
-            </CardDescription>
+            <CardTitle className="text-lg font-semibold text-[var(--jb-text)]">{t("login.title")}</CardTitle>
+            <CardDescription>{t("login.desc")}</CardDescription>
           </CardHeader>
 
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email">Admin Email</Label>
+                <Label htmlFor="email">{t("login.email")}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -137,12 +143,12 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("login.password")}</Label>
                 <div className="relative">
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
+                    placeholder={t("login.passwordPlaceholder")}
                     autoComplete="current-password"
                     className="pr-9"
                     {...register("password")}
@@ -174,7 +180,7 @@ export default function LoginPage() {
               )}
 
               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Signing in..." : "Sign in to Admin Console"}
+                {isSubmitting ? t("login.submitting") : t("login.submit")}
               </Button>
             </form>
           </CardContent>
