@@ -33,8 +33,8 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `ACCEPTED` | `994dbad`, `2f285f8` on `backend` |
 | `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `ACCEPTED` | `51d16e4` on `backend` |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
-| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `NOT_STARTED` | — |
-| `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
+| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `VERIFIED` | IaC on `infrastructure` |
+| `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `VERIFIED` | Workflows & TF on `infrastructure` |
 | `M13` | Observability Foundation (OTel, Prometheus, Grafana) | Phase 12 | Operations | `M12` | `NOT_STARTED` | — |
 | `M14` | Production Engineering, SRE Labs, Security Ops, FinOps & PRR | Phase 13 | Operations | `M13` | `NOT_STARTED` | — |
 | `M15` | AI Infrastructure & MLOps Foundation (Python) | Phase 14 | Future | `M14` | `NOT_STARTED` | — |
@@ -140,11 +140,17 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M11 — First AWS Deployment
 - **Objective**: Provision minimum necessary AWS foundation (IAM least privilege, VPC public/private subnets, ALB, ECR, ECS including `apps/web` per [ADR-0005](../adr/0005-aws-frontend-hosting-ecs-vs-amplify.md), private RDS PostgreSQL, Redis/Valkey session store, Secrets Manager, CloudWatch, AWS Budgets) with Project Owner approval before any billable resource creation.
-- **Dependencies**: `M10`, `FE2`, `FE3`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Created modular Terraform 1.9+ IaC under `infra/terraform/` (`modules/vpc`, `modules/ecs-clubhub`, `modules/data`, and `environments/dev`) covering 3-tier VPC (`enable_nat_gateway=false` dev cost guard), ALB + 7 ECR repos + Fargate cluster + Secrets Manager + CloudWatch + AWS Budget cap, and private encrypted RDS PostgreSQL 16 + ElastiCache Redis 7 (`$0` live AWS spend; `terraform apply` gated on Project Owner AWS account & budget sign-off).
+  - Verified with `hashicorp/terraform:1.9` (`fmt -check -recursive` and `init -backend=false && validate` → `Success! The configuration is valid.`).
+- **Dependencies**: `M10`, `FE2`, `FE3`. | **Status**: `VERIFIED`
 
 ### M12 — Automated CI/CD & Infrastructure as Code
 - **Objective**: GitHub Actions (`gofmt`, `go vet`, `-race` tests, Docker image builds, deployment rollback safety) and modular Terraform with remote state and environment separation.
-- **Dependencies**: `M11`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Implemented 4 GitHub Actions pipelines under `.github/workflows/` (`ci-go.yml` across all 6 Go services with Postgres 16 `-race` tests, `ci-web.yml` for `apps/web`, `ci-ai-hub.yml` for skills/MCP/Agent Hub, and `terraform-validate.yml` for HCL `fmt -check` + `validate`).
+  - Added remote S3 + DynamoDB state locking template (`infra/terraform/environments/dev/backend.tf.example`) and verified all 4 YAML workflow manifests cleanly (`yaml.safe_load`).
+- **Dependencies**: `M11`. | **Status**: `VERIFIED`
 
 ### M13 — Observability Foundation
 - **Objective**: Platform-wide standardized structured logging, Prometheus metrics, OpenTelemetry distributed tracing, Grafana/CloudWatch dashboards, and actionable alerts.

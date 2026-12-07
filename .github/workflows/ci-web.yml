@@ -1,0 +1,44 @@
+name: ClubHub Next.js Admin Web CI
+
+on:
+  push:
+    branches: [main, frontend, backend, infrastructure]
+    paths:
+      - "apps/web/**"
+      - "docs/api-contracts/openapi.yaml"
+      - ".github/workflows/ci-web.yml"
+  pull_request:
+    branches: [main, frontend, backend]
+    paths:
+      - "apps/web/**"
+      - "docs/api-contracts/openapi.yaml"
+      - ".github/workflows/ci-web.yml"
+
+jobs:
+  web-ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest unit & component suite
+        run: npm test
+
+      - name: Production build check
+        run: npm run build

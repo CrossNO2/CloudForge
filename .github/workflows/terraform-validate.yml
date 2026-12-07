@@ -1,0 +1,43 @@
+name: Terraform Validate & Format Check
+
+on:
+  push:
+    branches: [main, infrastructure, ai-hub]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform-validate.yml"
+  pull_request:
+    branches: [main, infrastructure, ai-hub]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform-validate.yml"
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check HCL formatting
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Validate environments/dev
+        working-directory: infra/terraform/environments/dev
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate standalone modules
+        run: |
+          for dir in infra/terraform/modules/*; do
+            if [ -d "$dir" ]; then
+              echo "Validating $dir"
+              (cd "$dir" && terraform init -backend=false && terraform validate)
+            fi
+          done

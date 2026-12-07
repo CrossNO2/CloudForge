@@ -1,0 +1,10 @@
+# Copy to backend.tf and substitute your provisioned S3 state bucket and DynamoDB lock table
+terraform {
+  backend "s3" {
+    bucket         = "cloudforge-tfstate-example"
+    key            = "clubhub/dev/terraform.tfstate"
+    region         = "ap-southeast-1"
+    dynamodb_table = "cloudforge-tf-locks"
+    encrypt        = true
+  }
+}
