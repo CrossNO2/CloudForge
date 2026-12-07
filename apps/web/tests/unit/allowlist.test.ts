@@ -5,6 +5,7 @@ describe("BFF proxy allowlist", () => {
   it("resolves valid routes across all 6 Go services", () => {
     expect(resolveBackendTarget("/api/v1/accounts", "POST")?.service).toBe("identity");
     expect(resolveBackendTarget("/api/v1/clubs/c1/members", "GET")?.service).toBe("member");
+    expect(resolveBackendTarget("/api/v1/clubs/c1/sync/google-sheets/preview", "POST")?.service).toBe("member");
     expect(resolveBackendTarget("/api/v1/clubs/c1/departments", "POST")?.service).toBe("organization");
     expect(resolveBackendTarget("/api/v1/clubs/c1/events", "GET")?.service).toBe("event");
     expect(
@@ -28,5 +29,6 @@ describe("BFF proxy allowlist", () => {
     expect(resolveBackendTarget("/api/v1/clubs/c1/members\\extra", "GET")).toBeNull();
     expect(resolveBackendTarget("/api/v1/clubs/c1/members", "DELETE")).toBeNull();
     expect(resolveBackendTarget("/api/v1/clubs/c1/audit-logs", "POST")).toBeNull();
+    expect(resolveBackendTarget("/api/v1/clubs/c1/sync/google-sheets/preview", "GET")).toBeNull();
   });
 });

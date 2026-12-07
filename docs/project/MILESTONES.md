@@ -88,9 +88,9 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 ### M5 — Google Sheets Integration
 - **Objective**: Stage C integration with Google Sheets API (approved OAuth / Service Account method per stakeholder setup), manual & scheduled sync, rate-limit handling, and sync status tracking.
 - **Progress**:
-  - Implemented `HTTPGoogleSheetsFetcher` (`services/member-service/internal/sync/google_sheets.go`) calling Sheets API v4 `/v4/spreadsheets/{id}/values/{range}` with Bearer/API-key auth, strict spreadsheet ID & range validation (SSRF/traversal guard), response size caps, bounded `429`/5xx retries, and zero-secret error messages.
-  - Added `PreviewGoogleSheet` (`POST /api/v1/clubs/{club_id}/sync/google-sheets/preview`) reusing the Stage A/B preview/conflict/idempotent-confirm workflow (`PreviewImport`), verified with unit tests and live PostgreSQL `-race` E2E tests (`go test -count=1 -race ./...` pass across `db`, `httpapi`, `sync`).
-- **Dependencies**: `M4`. | **Status**: `VERIFIED`
+  - Backend (`backend`, `23ef06a`): Implemented `HTTPGoogleSheetsFetcher` + `POST /api/v1/clubs/{club_id}/sync/google-sheets/preview` in `services/member-service/` with strict spreadsheet ID / range SSRF guards, response size caps, bounded `429`/5xx retries, and `-race` PostgreSQL integration tests (`db`, `httpapi`, `sync` pass).
+  - Frontend (`frontend`, `1dbc2be`): Added `/api/v1/clubs/:clubId/sync/google-sheets/preview` to Next.js BFF allowlist (`allowlist.ts`) and implemented `GOOGLE_SHEETS` source creation + live Sheet ID / Range preview flow in `apps/web/src/features/imports/components/sync-view.tsx` (`tsc`, Vitest `15 passed`, `next build` exit `0`).
+- **Dependencies**: `M4`. | **Status**: `ACCEPTED`
 
 ### M6 — Organization Management MVP
 - **Objective**: Clubs, departments, position catalog (`CLUB` and `DEPARTMENT` scopes), single-active-department constraint, concurrent appointments, transfer/appointment history, and department-scoped authorization.
