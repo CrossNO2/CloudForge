@@ -30,8 +30,11 @@ export function SyncView() {
   const queryClient = useQueryClient();
 
   const [sourceName, setSourceName] = useState("Club Roster Sheet");
-  const [sourceType, setSourceType] = useState<"CSV" | "EXCEL">("CSV");
+  const [sourceType, setSourceType] = useState<"CSV" | "EXCEL" | "GOOGLE_SHEETS">("CSV");
+  const [externalResourceId, setExternalResourceId] = useState("");
   const [selectedSourceId, setSelectedSourceId] = useState("");
+  const [sheetIdOverride, setSheetIdOverride] = useState("");
+  const [sheetRange, setSheetRange] = useState("Sheet1!A1:Z1000");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<SyncRunDetailView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -55,6 +58,9 @@ export function SyncView() {
         body: JSON.stringify({
           source_type: sourceType,
           source_name: sourceName,
+          ...(sourceType === "GOOGLE_SHEETS" && externalResourceId.trim()
+            ? { external_resource_id: externalResourceId.trim() }
+            : {}),
           field_mappings: {
             MSSV: "member_code",
             "Ho Ten": "full_name",
@@ -65,6 +71,9 @@ export function SyncView() {
       }),
     onSuccess: (src) => {
       setSelectedSourceId(src.id);
+      if (src.source_type === "GOOGLE_SHEETS" && src.external_resource_id) {
+        setSheetIdOverride(src.external_resource_id);
+      }
       setMessage(`Data source "${src.source_name}" created.`);
       queryClient.invalidateQueries({ queryKey: ["sync-sources", activeClubId] });
     },
@@ -85,6 +94,26 @@ export function SyncView() {
     onSuccess: (detail) => {
       setPreview(detail);
       setMessage("Preview generated. Review classifications & conflicts before confirming.");
+      queryClient.invalidateQueries({ queryKey: ["sync-runs", activeClubId] });
+    },
+    onError: (err) => setMessage(err instanceof ApiError ? err.message : (err as Error).message),
+  });
+
+  const googleSheetPreviewMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedSourceId) throw new Error("Select a Google Sheets data source first.");
+      return apiRequest<SyncRunDetailView>(`/api/v1/clubs/${activeClubId}/sync/google-sheets/preview`, {
+        method: "POST",
+        body: JSON.stringify({
+          data_source_id: selectedSourceId,
+          ...(sheetIdOverride.trim() ? { spreadsheet_id: sheetIdOverride.trim() } : {}),
+          sheet_range: sheetRange.trim() || "Sheet1!A1:Z1000",
+        }),
+      });
+    },
+    onSuccess: (detail) => {
+      setPreview(detail);
+      setMessage("Google Sheet preview generated. Review classifications & conflicts before confirming.");
       queryClient.invalidateQueries({ queryKey: ["sync-runs", activeClubId] });
     },
     onError: (err) => setMessage(err instanceof ApiError ? err.message : (err as Error).message),
@@ -158,6 +187,8 @@ export function SyncView() {
     );
   }
 
+  const selectedSource = (sourcesQuery.data?.data ?? []).find((s) => s.id === selectedSourceId);
+  const isGoogleSheetsSource = selectedSource?.source_type === "GOOGLE_SHEETS";
   const hasOpenConflicts = (preview?.conflicts ?? []).some((c) => c.resolution_status === "OPEN");
   const isCompleted = preview?.sync_run.status === "COMPLETED";
   const currentStep = isCompleted ? 4 : preview ? (hasOpenConflicts ? 3 : 4) : selectedSourceId ? 2 : 1;
@@ -229,13 +260,25 @@ export function SyncView() {
                 <Select
                   id="sync-source-type"
                   value={sourceType}
-                  onChange={(e) => setSourceType(e.target.value as "CSV" | "EXCEL")}
+                  onChange={(e) => setSourceType(e.target.value as "CSV" | "EXCEL" | "GOOGLE_SHEETS")}
                 >
                   <option value="CSV">CSV</option>
                   <option value="EXCEL">EXCEL</option>
+                  <option value="GOOGLE_SHEETS">GOOGLE_SHEETS</option>
                 </Select>
               </div>
             </div>
+            {sourceType === "GOOGLE_SHEETS" && (
+              <div className="space-y-1">
+                <Label htmlFor="sync-external-sheet-id">Google Spreadsheet ID</Label>
+                <Input
+                  id="sync-external-sheet-id"
+                  value={externalResourceId}
+                  onChange={(e) => setExternalResourceId(e.target.value)}
+                  placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+                />
+              </div>
+            )}
             <Button onClick={() => createSourceMutation.mutate()} disabled={createSourceMutation.isPending}>
               {t("sync.createSource")}
             </Button>
@@ -254,7 +297,14 @@ export function SyncView() {
                 id="sync-source-select"
                 aria-label="Select Data Source"
                 value={selectedSourceId}
-                onChange={(e) => setSelectedSourceId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedSourceId(nextId);
+                  const found = (sourcesQuery.data?.data ?? []).find((s) => s.id === nextId);
+                  if (found?.source_type === "GOOGLE_SHEETS") {
+                    setSheetIdOverride(found.external_resource_id ?? "");
+                  }
+                }}
               >
                 <option value="">{t("sync.selectSourcePlaceholder")}</option>
                 {(sourcesQuery.data?.data ?? []).map((src) => (
@@ -264,18 +314,51 @@ export function SyncView() {
                 ))}
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="sync-file-input">{t("sync.fileLabel")}</Label>
-              <Input
-                id="sync-file-input"
-                type="file"
-                accept=".csv,.xlsx"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </div>
-            <Button onClick={() => previewMutation.mutate()} disabled={previewMutation.isPending}>
-              {previewMutation.isPending ? t("sync.analyzing") : t("sync.uploadPreviewBtn")}
-            </Button>
+            {isGoogleSheetsSource ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="gsheet-id">Spreadsheet ID</Label>
+                    <Input
+                      id="gsheet-id"
+                      value={sheetIdOverride}
+                      onChange={(e) => setSheetIdOverride(e.target.value)}
+                      placeholder="1BxiMVs0XRA5nFMdKvBd..."
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="gsheet-range">Sheet Range (A1 notation)</Label>
+                    <Input
+                      id="gsheet-range"
+                      value={sheetRange}
+                      onChange={(e) => setSheetRange(e.target.value)}
+                      placeholder="Sheet1!A1:Z1000"
+                    />
+                  </div>
+                </div>
+                <Button
+                  onClick={() => googleSheetPreviewMutation.mutate()}
+                  disabled={googleSheetPreviewMutation.isPending}
+                >
+                  {googleSheetPreviewMutation.isPending ? t("sync.analyzing") : "Fetch & Preview Google Sheet"}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="sync-file-input">{t("sync.fileLabel")}</Label>
+                  <Input
+                    id="sync-file-input"
+                    type="file"
+                    accept=".csv,.xlsx"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <Button onClick={() => previewMutation.mutate()} disabled={previewMutation.isPending}>
+                  {previewMutation.isPending ? t("sync.analyzing") : t("sync.uploadPreviewBtn")}
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -24,7 +24,7 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M2` | Identity & Authorization MVP | Phase 2 | Release 1 | `M1` | `ACCEPTED` | `9804a87` on `backend` / `main` |
 | `M3` | Member Management MVP | Phase 3 | Release 1 | `M2` | `ACCEPTED` | merged to `backend` / `main` |
 | `M4` | Spreadsheet File Synchronization (Excel / CSV) | Phase 4A–B | Release 1 | `M3` | `ACCEPTED` | `f4a0c3d` on `backend` |
-| `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `NOT_STARTED` | — |
+| `M5` | Google Sheets Integration | Phase 4C | Release 2 | `M4` | `VERIFIED` | `backend` + `frontend` |
 | `M6` | Organization Management MVP | Phase 5 | Release 1 | `M3` | `ACCEPTED` | `56cfdd4` on `backend` |
 | `M7` | Event Management MVP | Phase 6 | Release 2 | `M3`, `M6` | `ACCEPTED` | `7717134` on `backend` |
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
@@ -87,7 +87,10 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 
 ### M5 — Google Sheets Integration
 - **Objective**: Stage C integration with Google Sheets API (approved OAuth / Service Account method per stakeholder setup), manual & scheduled sync, rate-limit handling, and sync status tracking.
-- **Dependencies**: `M4`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Backend (`backend` branch): Implemented `HTTPGoogleSheetsFetcher` + `POST /api/v1/clubs/{club_id}/sync/google-sheets/preview` in `services/member-service/` with SSRF ID/range validation, bounded `429`/5xx retries, and `-race` PostgreSQL integration tests.
+  - Frontend (`frontend` branch): Added `/api/v1/clubs/:clubId/sync/google-sheets/preview` to Next.js BFF allowlist (`allowlist.ts`) and implemented `GOOGLE_SHEETS` source creation + live Sheet ID / Range preview flow in `apps/web/src/features/imports/components/sync-view.tsx` (`tsc`, Vitest `15 passed`, `next build` exit `0`).
+- **Dependencies**: `M4`. | **Status**: `VERIFIED`
 
 ### M6 — Organization Management MVP
 - **Objective**: Clubs, departments, position catalog (`CLUB` and `DEPARTMENT` scopes), single-active-department constraint, concurrent appointments, transfer/appointment history, and department-scoped authorization.

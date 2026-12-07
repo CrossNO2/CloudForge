@@ -72,6 +72,11 @@ const ALLOWLIST_RULES: AllowlistRule[] = [
   },
   {
     service: "member",
+    methods: new Set(["POST"]),
+    pattern: /^\/api\/v1\/clubs\/[^/]+\/sync\/google-sheets\/preview$/,
+  },
+  {
+    service: "member",
     methods: new Set(["GET"]),
     pattern: /^\/api\/v1\/clubs\/[^/]+\/sync\/runs$/,
   },
