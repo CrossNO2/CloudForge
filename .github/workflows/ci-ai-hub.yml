@@ -1,0 +1,94 @@
+name: CloudForge AI Agent Hub CI
+
+on:
+  push:
+    branches: [main, ai-hub]
+    paths:
+      - "skills/**"
+      - "services/mcp-servers/**"
+      - "services/agent-hub-api/**"
+      - "apps/agent-hub/**"
+      - ".github/workflows/ci-ai-hub.yml"
+  pull_request:
+    branches: [main, ai-hub]
+    paths:
+      - "skills/**"
+      - "services/mcp-servers/**"
+      - "services/agent-hub-api/**"
+      - "apps/agent-hub/**"
+      - ".github/workflows/ci-ai-hub.yml"
+
+jobs:
+  skills-and-python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: clubhub
+          POSTGRES_PASSWORD: change_me_local_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd="pg_isready -U clubhub"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate repo-local skills
+        run: |
+          if [ -f "skills/_scripts/validate_skills.py" ]; then
+            python skills/_scripts/validate_skills.py
+            python -m unittest discover -s skills/_scripts -v
+          fi
+
+      - name: Test controlled MCP servers
+        run: |
+          if [ -f "services/mcp-servers/pyproject.toml" ]; then
+            pip install -e "services/mcp-servers[dev]"
+            pytest services/mcp-servers/tests -v
+          fi
+
+      - name: Test Agent Hub API & golden evals
+        env:
+          AGENT_HUB_PROVIDER: mock
+          AGENT_HUB_PG_HOST: 127.0.0.1
+          AGENT_HUB_PG_PORT: "5433"
+          AGENT_HUB_PG_USER: clubhub
+          AGENT_HUB_PG_PASSWORD: change_me_local_only
+          AGENT_HUB_PG_DB: agent_hub_db
+        run: |
+          if [ -f "services/agent-hub-api/pyproject.toml" ]; then
+            pip install -e "services/agent-hub-api[dev]"
+            pytest services/agent-hub-api/tests -v
+          fi
+
+  agent-hub-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test & build Agent Hub Console
+        run: |
+          if [ -f "apps/agent-hub/package.json" ]; then
+            cd apps/agent-hub
+            npm ci --no-audit --no-fund
+            npm test
+            npm run build
+            npm run typecheck
+          fi

@@ -1,0 +1,77 @@
+name: ClubHub Go Microservices CI
+
+on:
+  push:
+    branches: [main, backend, infrastructure]
+    paths:
+      - "services/*-service/**"
+      - "infra/postgres/**"
+      - ".github/workflows/ci-go.yml"
+  pull_request:
+    branches: [main, backend]
+    paths:
+      - "services/*-service/**"
+      - "infra/postgres/**"
+      - ".github/workflows/ci-go.yml"
+
+jobs:
+  go-service-checks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - identity-service
+          - member-service
+          - organization-service
+          - event-service
+          - attendance-service
+          - dashboard-service
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: clubhub
+          POSTGRES_PASSWORD: change_me_local_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5433:5432"
+        options: >-
+          --health-cmd="pg_isready -U clubhub"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: services/${{ matrix.service }}/go.mod
+          cache-dependency-path: services/${{ matrix.service }}/go.sum
+
+      - name: Verify formatting (gofmt)
+        working-directory: services/${{ matrix.service }}
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted files:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+
+      - name: Run go vet and build
+        working-directory: services/${{ matrix.service }}
+        run: |
+          go vet ./...
+          go build ./cmd/server
+
+      - name: Run race-enabled Go tests
+        working-directory: services/${{ matrix.service }}
+        env:
+          DATABASE_HOST: 127.0.0.1
+          DATABASE_PORT: "5433"
+          POSTGRES_USER: clubhub
+          POSTGRES_PASSWORD: change_me_local_only
+        run: go test -count=1 -race ./...
