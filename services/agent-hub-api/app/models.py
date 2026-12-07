@@ -160,3 +160,35 @@ class WorkflowDetailResponse(BaseModel):
     executions: list[ExecutionContractView]
     artifacts: list[ArtifactView]
     approvals: list[ApprovalRequestView]
+
+
+class AgentTelemetryBreakdown(BaseModel):
+    agent_id: str
+    executions: int
+    succeeded: int
+    failed: int
+    total_tokens: int
+    total_cost_usd: float
+    avg_duration_ms: float
+
+
+class TelemetrySummaryResponse(BaseModel):
+    workflows_total: int
+    workflows_completed: int
+    workflows_failed: int
+    workflows_active: int
+    total_executions: int
+    total_input_tokens: int
+    total_output_tokens: int
+    total_tokens: int
+    total_cost_usd: float
+    tool_calls_ok: int
+    tool_calls_denied: int
+    tool_calls_error: int
+    by_agent: list[AgentTelemetryBreakdown]
+
+
+class WorkflowTracesResponse(BaseModel):
+    workflow_id: str
+    otel_spans: list[dict[str, Any]]
+    execution_spans: list[dict[str, Any]]

@@ -171,8 +171,8 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 | `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `ACCEPTED` |
 | `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `ACCEPTED` |
 | `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `ACCEPTED` |
-| `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `VERIFIED` |
-| `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `NOT_STARTED` |
+| `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `ACCEPTED` |
+| `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `VERIFIED` |
 | `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `NOT_STARTED` |
 
 ### AI-01 — LLM-Assisted Software Engineering
@@ -219,11 +219,16 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
   - Built independent Next.js 15 App Router console `apps/agent-hub/` (port `3001`) strictly decoupled from `apps/web/`, communicating with `services/agent-hub-api` via same-origin allowlisted BFF route `/api/hub/[...path]` (`isAllowedHubPath` blocking unallowlisted routes, unsupported methods, and `..` traversals with HTTP `403`).
   - Implemented all 5 Release 1 MVP views: Workflow Manager (`/`, `/workflows/[id]` with checkpoint timeline, execution contracts, non-overlapping file ownership, artifact modal inspector, Start/Resume/Cancel controls), Approval Center (`/approvals` with `PLAN_APPROVAL`/`FINAL_ACCEPTANCE` & required audit comment), Agent Registry (`/agents`), Skills Registry (`/skills`), and MCP Registry (`/mcp`).
   - Verified with Vitest (`3` test files, `5 passed` across `allowlist.test.ts`, `approval-center.test.tsx`, `workflows-dashboard.test.tsx`), `next build` (`8/8` routes static/dynamic clean), `tsc --noEmit` (exit `0`), HTTP `200`/`403` proxy smoke checks, and live full-stack browser E2E against `agent-hub-api` + `agent_hub_db` (`COMPLETED` multi-agent workflow with zero console/API errors).
-- **Dependencies**: `AI-05`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-05`. | **Status**: `ACCEPTED` (pushed `c16679a` on `ai-hub`)
 
 ### AI-07 — Governance & Agent Observability
 - **Objective**: Implement golden eval datasets, Single vs Multi-Agent comparison reports, OpenTelemetry traces, token/cost telemetry, and security/redaction regression tests.
-- **Dependencies**: `AI-05`, `AI-06`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Added isolated `opentelemetry-sdk` instrumentation (`services/agent-hub-api/app/telemetry.py`, `WorkflowTracer`) emitting redacted workflow/agent spans, plus PostgreSQL aggregation (`get_telemetry_summary`) and API endpoints `GET /api/v1/telemetry/summary` & `GET /api/v1/workflows/{workflow_id}/traces`.
+  - Created golden evaluation dataset `docs/ai/evals/golden-tasks.json` and runner `services/agent-hub-api/tests/eval_golden_suite.py`, producing `docs/ai/evals/golden-eval-report.md` (`5/5` cases passed under `MockModelProvider`).
+  - Added security & redaction regression suite `tests/test_security_redaction_regression.py` verifying JWT, Bearer, DSN, AWS, Gemini, OpenAI secret masking, OTel span attribute redaction, path traversal/key-file blocking, and telemetry endpoints (`16 passed` pytest).
+  - Added `/telemetry` Observability & Governance view in `apps/agent-hub/` (`TelemetryView`, allowlist updates, Vitest `5 passed`, `next build` `9/9` routes, `tsc --noEmit` exit `0`).
+- **Dependencies**: `AI-05`, `AI-06`. | **Status**: `VERIFIED`
 
 ### AI-08 — Independent Cloud Deployment
 - **Objective**: Deploy Agent Hub (`services/agent-hub-api`, `apps/agent-hub`, MCP servers, S3 artifacts, Secrets Manager) on AWS ECS independently from ClubHub business services.

@@ -22,6 +22,7 @@ from .models import (
 from .providers import ModelProvider, ModelRequest, ProviderError
 from .registries import AgentRegistry, SkillRegistry
 from .security import validate_non_overlapping_ownership
+from .telemetry import WorkflowTracer
 from .tools import ToolExecutor
 
 VALID_TRANSITIONS: dict[WorkflowState, set[WorkflowState]] = {
@@ -57,6 +58,7 @@ class WorkflowOrchestrator:
         skill_registry: SkillRegistry,
         tool_executor: ToolExecutor,
         provider: ModelProvider,
+        tracer: WorkflowTracer | None = None,
     ) -> None:
         self.config = config
         self.repo = repo
@@ -65,6 +67,7 @@ class WorkflowOrchestrator:
         self.skills = skill_registry
         self.tools = tool_executor
         self.provider = provider
+        self.tracer = tracer or WorkflowTracer()
 
     def _transition(
         self,
@@ -134,7 +137,20 @@ class WorkflowOrchestrator:
         )
 
         try:
-            res = await self.provider.generate_structured(req)
+            with self.tracer.start_span(
+                f"agent.invoke.{step_id}",
+                {
+                    "workflow.id": wf.id,
+                    "agent.id": agent.agent_id,
+                    "step.id": step_id,
+                    "provider.name": self.provider.provider_name,
+                    "model.id": agent.model_id,
+                },
+            ) as span:
+                res = await self.provider.generate_structured(req)
+                span.set_attribute("tokens.total", res.usage.total_tokens)
+                span.set_attribute("cost.usd", res.estimated_cost_usd)
+                span.set_attribute("duration.ms", res.duration_ms)
         except ProviderError as exc:
             self.repo.record_execution(
                 ExecutionContractView(

@@ -17,13 +17,16 @@ from .models import (
     ApprovalRequestView,
     McpServerSummary,
     SkillSummary,
+    TelemetrySummaryResponse,
     WorkflowCreateRequest,
     WorkflowDetailResponse,
     WorkflowSummary,
+    WorkflowTracesResponse,
 )
 from .orchestrator import WorkflowError, WorkflowOrchestrator
 from .providers import GeminiModelProvider, MockModelProvider, ModelProvider
 from .registries import AgentRegistry, McpRegistry, SkillRegistry
+from .telemetry import WorkflowTracer
 from .tools import ToolExecutor
 
 
@@ -36,6 +39,7 @@ class AppContainer:
         self.skills = SkillRegistry(config.repo_root)
         self.mcp_servers = McpRegistry()
         self.tools = ToolExecutor(config, self.repo)
+        self.tracer = WorkflowTracer()
         if provider_override is not None:
             self.provider: ModelProvider = provider_override
         elif config.provider == "gemini":
@@ -51,6 +55,7 @@ class AppContainer:
             skill_registry=self.skills,
             tool_executor=self.tools,
             provider=self.provider,
+            tracer=self.tracer,
         )
 
 
@@ -165,6 +170,35 @@ def create_app(
             raise HTTPException(status_code=404, detail="Artifact not found.")
         meta, content = found
         return {"metadata": meta.model_dump(mode="json"), "content": content}
+
+    @app.get("/api/v1/telemetry/summary", response_model=TelemetrySummaryResponse)
+    def get_telemetry_summary() -> TelemetrySummaryResponse:
+        return TelemetrySummaryResponse(**container.repo.get_telemetry_summary())
+
+    @app.get("/api/v1/workflows/{workflow_id}/traces", response_model=WorkflowTracesResponse)
+    def get_workflow_traces(workflow_id: str) -> WorkflowTracesResponse:
+        detail = container.orchestrator.get_workflow_detail(workflow_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Workflow not found.")
+        otel_spans = container.tracer.get_spans_for_workflow(workflow_id)
+        execution_spans = [
+            {
+                "execution_id": ex.execution_id,
+                "step_id": ex.step_id,
+                "agent_id": ex.agent_id,
+                "status": ex.status,
+                "duration_ms": ex.duration_ms,
+                "token_usage": ex.token_usage,
+                "estimated_cost_usd": ex.estimated_cost_usd,
+                "created_at": ex.created_at.isoformat(),
+            }
+            for ex in detail.executions
+        ]
+        return WorkflowTracesResponse(
+            workflow_id=workflow_id,
+            otel_spans=otel_spans,
+            execution_spans=execution_spans,
+        )
 
     return app
 

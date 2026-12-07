@@ -152,3 +152,54 @@ export interface ReadyzResponse {
   database: string;
   provider: string;
 }
+
+export interface AgentTelemetryBreakdown {
+  agent_id: string;
+  executions: number;
+  succeeded: number;
+  failed: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  avg_duration_ms: number;
+}
+
+export interface TelemetrySummaryResponse {
+  workflows_total: number;
+  workflows_completed: number;
+  workflows_failed: number;
+  workflows_active: number;
+  total_executions: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  tool_calls_ok: number;
+  tool_calls_denied: number;
+  tool_calls_error: number;
+  by_agent: AgentTelemetryBreakdown[];
+}
+
+export interface OtelSpanRecord {
+  trace_id: string;
+  span_id: string;
+  parent_span_id?: string | null;
+  name: string;
+  status: string;
+  duration_ms: number;
+  attributes: Record<string, unknown>;
+}
+
+export interface WorkflowTracesResponse {
+  workflow_id: string;
+  otel_spans: OtelSpanRecord[];
+  execution_spans: Array<{
+    execution_id: string;
+    step_id: string;
+    agent_id: string;
+    status: string;
+    duration_ms: number;
+    token_usage: Record<string, number>;
+    estimated_cost_usd: number;
+    created_at: string;
+  }>;
+}

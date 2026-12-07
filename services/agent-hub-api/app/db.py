@@ -467,6 +467,84 @@ class AgentHubRepository:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def get_telemetry_summary(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            wf_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*)::int AS total,
+                    COUNT(*) FILTER (WHERE state = 'COMPLETED')::int AS completed,
+                    COUNT(*) FILTER (WHERE state = 'FAILED')::int AS failed,
+                    COUNT(*) FILTER (WHERE state NOT IN ('COMPLETED', 'FAILED', 'CANCELLED'))::int AS active
+                FROM workflows
+                """
+            ).fetchone() or {}
+
+            ex_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*)::int AS total_executions,
+                    COALESCE(SUM((token_usage->>'input_tokens')::bigint), 0)::bigint AS input_tokens,
+                    COALESCE(SUM((token_usage->>'output_tokens')::bigint), 0)::bigint AS output_tokens,
+                    COALESCE(SUM((token_usage->>'total_tokens')::bigint), 0)::bigint AS total_tokens,
+                    COALESCE(SUM(estimated_cost_usd), 0)::double precision AS total_cost_usd
+                FROM agent_executions
+                """
+            ).fetchone() or {}
+
+            tool_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) FILTER (WHERE status = 'OK')::int AS ok_count,
+                    COUNT(*) FILTER (WHERE status = 'DENIED')::int AS denied_count,
+                    COUNT(*) FILTER (WHERE status = 'ERROR')::int AS error_count
+                FROM tool_audit_logs
+                """
+            ).fetchone() or {}
+
+            by_agent_rows = conn.execute(
+                """
+                SELECT
+                    agent_id,
+                    COUNT(*)::int AS executions,
+                    COUNT(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+                    COUNT(*) FILTER (WHERE status = 'FAILED')::int AS failed,
+                    COALESCE(SUM((token_usage->>'total_tokens')::bigint), 0)::bigint AS total_tokens,
+                    COALESCE(SUM(estimated_cost_usd), 0)::double precision AS total_cost_usd,
+                    COALESCE(AVG(duration_ms), 0)::double precision AS avg_duration_ms
+                FROM agent_executions
+                GROUP BY agent_id
+                ORDER BY agent_id ASC
+                """
+            ).fetchall()
+
+        return {
+            "workflows_total": int(wf_row.get("total", 0)),
+            "workflows_completed": int(wf_row.get("completed", 0)),
+            "workflows_failed": int(wf_row.get("failed", 0)),
+            "workflows_active": int(wf_row.get("active", 0)),
+            "total_executions": int(ex_row.get("total_executions", 0)),
+            "total_input_tokens": int(ex_row.get("input_tokens", 0)),
+            "total_output_tokens": int(ex_row.get("output_tokens", 0)),
+            "total_tokens": int(ex_row.get("total_tokens", 0)),
+            "total_cost_usd": round(float(ex_row.get("total_cost_usd", 0.0)), 6),
+            "tool_calls_ok": int(tool_row.get("ok_count", 0)),
+            "tool_calls_denied": int(tool_row.get("denied_count", 0)),
+            "tool_calls_error": int(tool_row.get("error_count", 0)),
+            "by_agent": [
+                {
+                    "agent_id": r["agent_id"],
+                    "executions": int(r["executions"]),
+                    "succeeded": int(r["succeeded"]),
+                    "failed": int(r["failed"]),
+                    "total_tokens": int(r["total_tokens"]),
+                    "total_cost_usd": round(float(r["total_cost_usd"]), 6),
+                    "avg_duration_ms": round(float(r["avg_duration_ms"]), 2),
+                }
+                for r in by_agent_rows
+            ],
+        }
+
     @staticmethod
     def _to_workflow(row: dict[str, Any]) -> WorkflowSummary:
         return WorkflowSummary(

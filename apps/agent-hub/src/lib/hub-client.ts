@@ -6,9 +6,11 @@ import type {
   McpServerSummary,
   ReadyzResponse,
   SkillSummary,
+  TelemetrySummaryResponse,
   WorkflowCreateRequest,
   WorkflowDetailResponse,
   WorkflowSummary,
+  WorkflowTracesResponse,
 } from "./types";
 
 const BASE = "/api/hub";
@@ -106,4 +108,12 @@ export function decideApproval(
 
 export function fetchArtifact(artifactId: string): Promise<ArtifactContentResponse> {
   return hubRequest<ArtifactContentResponse>(`/api/v1/artifacts/${encodeURIComponent(artifactId)}`);
+}
+
+export function fetchTelemetrySummary(): Promise<TelemetrySummaryResponse> {
+  return hubRequest<TelemetrySummaryResponse>("/api/v1/telemetry/summary");
+}
+
+export function fetchWorkflowTraces(workflowId: string): Promise<WorkflowTracesResponse> {
+  return hubRequest<WorkflowTracesResponse>(`/api/v1/workflows/${encodeURIComponent(workflowId)}/traces`);
 }

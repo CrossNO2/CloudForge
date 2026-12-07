@@ -45,7 +45,8 @@ export function isAllowedHubPath(method: string, pathSegments: string[]): boolea
       joined === "api/v1/skills" ||
       joined === "api/v1/mcp-servers" ||
       joined === "api/v1/workflows" ||
-      joined === "api/v1/approvals"
+      joined === "api/v1/approvals" ||
+      joined === "api/v1/telemetry/summary"
     ) {
       return true;
     }
@@ -57,6 +58,17 @@ export function isAllowedHubPath(method: string, pathSegments: string[]): boolea
       (segments[2] === "workflows" || segments[2] === "artifacts")
     ) {
       return SAFE_ID_RE.test(segments[3]);
+    }
+
+    if (
+      segments.length === 5 &&
+      segments[0] === "api" &&
+      segments[1] === "v1" &&
+      segments[2] === "workflows" &&
+      SAFE_ID_RE.test(segments[3]) &&
+      segments[4] === "traces"
+    ) {
+      return true;
     }
 
     return false;

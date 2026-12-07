@@ -12,6 +12,8 @@ describe("isAllowedHubPath", () => {
     expect(isAllowedHubPath("GET", ["api", "v1", "workflows", "wf-123_abc"])).toBe(true);
     expect(isAllowedHubPath("GET", ["api", "v1", "approvals"])).toBe(true);
     expect(isAllowedHubPath("GET", ["api", "v1", "artifacts", "art-9876"])).toBe(true);
+    expect(isAllowedHubPath("GET", ["api", "v1", "telemetry", "summary"])).toBe(true);
+    expect(isAllowedHubPath("GET", ["api", "v1", "workflows", "wf-123_abc", "traces"])).toBe(true);
   });
 
   it("allows valid POST workflow lifecycle and approval decision routes", () => {

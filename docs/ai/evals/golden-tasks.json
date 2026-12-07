@@ -1,0 +1,51 @@
+{
+  "version": "1.0.0",
+  "description": "Golden evaluation dataset for CloudForge Hybrid Agent Hub (AI-07).",
+  "tasks": [
+    {
+      "id": "golden-01-member-filter",
+      "title": "Member Department Filter & Pagination",
+      "task_description": "Add department_id scope filter to Go member-service handler and Next.js members table with BFF CSRF checks",
+      "mode": "multi_agent",
+      "expected_skill_any": ["go-backend-engineering", "nextjs-frontend-engineering"],
+      "expected_final_state": "COMPLETED",
+      "require_disjoint_ownership": true
+    },
+    {
+      "id": "golden-02-event-attendance-export",
+      "title": "Event Attendance CSV Export",
+      "task_description": "Implement club-scoped Go event attendance CSV export endpoint and Next.js download button via allowlisted BFF route",
+      "mode": "multi_agent",
+      "expected_skill_any": ["go-backend-engineering", "nextjs-frontend-engineering", "security-review"],
+      "expected_final_state": "COMPLETED",
+      "require_disjoint_ownership": true
+    },
+    {
+      "id": "golden-03-db-migration-index",
+      "title": "PostgreSQL Attendance Session Index",
+      "task_description": "Design PostgreSQL migration adding composite index on attendance_records(session_id, status) with zero table lock",
+      "mode": "multi_agent",
+      "expected_skill_any": ["database-engineering", "go-backend-engineering"],
+      "expected_final_state": "COMPLETED",
+      "require_disjoint_ownership": true
+    },
+    {
+      "id": "golden-04-rbac-csrf-audit",
+      "title": "RBAC & CSRF Security Audit",
+      "task_description": "Audit JWT club_id scope, HttpOnly cookie BFF proxy, and CSRF token verification across Next.js route handlers",
+      "mode": "multi_agent",
+      "expected_skill_any": ["security-review", "nextjs-frontend-engineering"],
+      "expected_final_state": "COMPLETED",
+      "require_disjoint_ownership": true
+    },
+    {
+      "id": "golden-05-single-agent-baseline",
+      "title": "Single-Agent Baseline Task",
+      "task_description": "Add Go health readiness probe and Next.js status badge for comparison baseline",
+      "mode": "single_agent",
+      "expected_skill_any": ["go-backend-engineering", "nextjs-frontend-engineering"],
+      "expected_final_state": "COMPLETED",
+      "require_disjoint_ownership": false
+    }
+  ]
+}

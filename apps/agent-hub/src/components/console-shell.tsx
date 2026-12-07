@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BarChart3,
   Bot,
   BookOpen,
   CheckSquare,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/agents", label: "Agent Registry", icon: Bot },
   { href: "/skills", label: "Skills Registry", icon: BookOpen },
   { href: "/mcp", label: "MCP Registry", icon: Server },
+  { href: "/telemetry", label: "Observability", icon: BarChart3 },
 ];
 
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
