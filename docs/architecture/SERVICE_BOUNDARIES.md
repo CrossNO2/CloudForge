@@ -14,6 +14,7 @@ This document defines service ownership, data isolation rules, and inter-service
 | `event-service` | `event_db` | `events`, `event_categories`, `event_participants`, `event_status_history`, `idempotency_keys` | Event lifecycle, categories, admin-managed participant registration/removal, capacity safety, idempotency. |
 | `attendance-service` | `attendance_db` | `attendance_sessions`, `attendance_records`, `attendance_change_history` | Multi-session attendance recorded by managers (single/bulk/import), unique `(session_id, member_id)`, correction audit trail. |
 | `audit` *(per-service local table → aggregated in `M9`)* | `audit_logs` (in each service DB) | `audit_logs` | Immutable operational audit records stored locally inside each service's own database (zero cross-DB writes), aggregated in `M9`. |
+| `Next.js BFF (apps/web)` | Redis / Valkey *(ephemeral BFF sessions only)* | `sess:{sid}`, `user_sessions:{account_id}`, `lock:refresh:{sid}` | Browser-facing admin UI, `HttpOnly` cookie session management, CSRF validation, allowlisted server-to-server API proxy, single-flight token refresh. **Never accesses PostgreSQL directly and never overrides Go RBAC.** |
 
 > **Incremental Boundary Note**: Spreadsheet Synchronization starts inside `member-service`. Audit logs use one standardized append-only `audit_logs` table inside each service's own database (`identity_db.audit_logs` from `M2`, etc.) to avoid cross-database writes, and are aggregated for management reporting in `M9`. Either module may be extracted into an independent service later only when operational throughput or scaling proves it necessary.
 
@@ -32,27 +33,37 @@ This document defines service ownership, data isolation rules, and inter-service
 
 ## 3. Core Sequence Diagrams
 
-### 3.1 Admin Login & Scoped Request Authorization
+### 3.1 Admin Login & Scoped Request Authorization (Next.js BFF + Go Services)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as "Authorized Manager"
+    actor Admin as "Authorized Manager (Browser)"
+    participant BFF as "Next.js BFF (Route Handlers)"
+    participant Store as "Redis Session Store"
     participant Identity as "Identity Service"
     participant Target as "Target Service (e.g. Member / Event)"
     participant TargetDB as "Target DB (PostgreSQL)"
 
-    Admin->>Identity: POST /api/v1/auth/login (email, password)
+    Admin->>BFF: POST /api/auth/login (email, password, Origin check)
+    BFF->>Identity: POST /api/v1/auth/login
     Identity->>Identity: Check lockout/rate limit & verify password
-    Identity-->>Admin: 200 OK (access_token JWT + refresh_token)
-    Admin->>Target: GET /api/v1/clubs/{club_id}/members (Bearer JWT, X-Request-ID)
+    Identity-->>BFF: 200 OK (access_token JWT + refresh_token + account/roles)
+    BFF->>Store: Save sess:{sid} (tokens + account + roles)
+    BFF-->>Admin: 200 OK (account/roles) + Set-Cookie: clubhub_sid (HttpOnly, SameSite=Lax)
+
+    Admin->>BFF: GET /api/v1/clubs/{club_id}/members (Cookie: sid)
+    BFF->>Store: Read sess:{sid} (+ distributed lock refresh if JWT expired)
+    BFF->>Target: GET /api/v1/clubs/{club_id}/members (Bearer JWT, X-Request-ID)
     Target->>Target: Verify JWT, role permission, club_id & department_id scope
     alt Unauthorized scope or cross-club access
-        Target-->>Admin: 403 Forbidden (FORBIDDEN + request_id)
+        Target-->>BFF: 403 Forbidden (FORBIDDEN + request_id)
+        BFF-->>Admin: 403 Forbidden
     else Authorized
         Target->>TargetDB: SELECT ... WHERE club_id = $1 ...
         TargetDB-->>Target: Scoped records
-        Target-->>Admin: 200 OK (paginated data)
+        Target-->>BFF: 200 OK (paginated data)
+        BFF-->>Admin: 200 OK (tokens stay server-side)
     end
 ```
 

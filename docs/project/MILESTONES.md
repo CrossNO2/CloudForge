@@ -30,8 +30,10 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
 | `M8` | Admin-Managed Attendance MVP | Phase 7 | Release 2 | `M7` | `ACCEPTED` | `ac3fd78` on `backend` |
 | `M9` | Management Dashboard & Audit Log | Phase 8 | Release 2 | `M2`–`M8` | `ACCEPTED` | `d69bc5c` on `backend` |
 | `FE1` | Next.js Admin Web Application MVP (`apps/web`) | Phase 8B | Release 2 | `M2`–`M9` | `ACCEPTED` | `f6b5719` on `backend` |
+| `FE2` | Next.js BFF Security, HttpOnly Cookie Sessions & Server Components | Phase 9B | Platform Security | `FE1`, `M10` | `NOT_STARTED` | — |
+| `FE3` | OpenAPI Typegen, Vitest Unit/Component Suite & Security E2E Gates | Phase 9C | Platform Quality | `FE2` | `NOT_STARTED` | — |
 | `M10` | Containerized Development Environment (Docker Compose) | Phase 9 | Platform | `M2`–`M9` | `ACCEPTED` | `f8b85c0` on `backend` |
-| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10` | `NOT_STARTED` | — |
+| `M11` | First AWS Deployment (VPC, ECS, ALB, RDS, Secrets) | Phase 10 | Cloud | `M10`, `FE2`, `FE3` | `NOT_STARTED` | — |
 | `M12` | Automated CI/CD & Infrastructure as Code (Terraform) | Phase 11 | Cloud | `M11` | `NOT_STARTED` | — |
 | `M13` | Observability Foundation (OTel, Prometheus, Grafana) | Phase 12 | Operations | `M12` | `NOT_STARTED` | — |
 | `M14` | Production Engineering, SRE Labs, Security Ops, FinOps & PRR | Phase 13 | Operations | `M13` | `NOT_STARTED` | — |
@@ -117,13 +119,21 @@ This document aligns the repository with **ClubHub × CloudForge v3.0 (Real-Worl
   - `docs/api-contracts/openapi.yaml` and `apps/web` implemented with Next.js 15 App Router, TypeScript strict mode, Tailwind CSS v4, shadcn/ui primitives, React Hook Form + Zod, TanStack Query, BFF API rewrites to all 6 Go backends, and Playwright E2E tests (`2 passed`), merged into `backend` (`f6b5719`).
 - **Dependencies**: `M2`–`M9`. | **Status**: `ACCEPTED`
 
+### FE2 — Next.js BFF Security, HttpOnly Cookie Sessions & Server Components
+- **Objective**: Replace browser `localStorage` tokens and static build-time `next.config.ts rewrites()` with stateful Next.js BFF Route Handlers (`/api/auth/*`, allowlisted runtime `/api/v1/[...resource]`), `HttpOnly` `sid` cookies backed by Redis/Valkey (`ADR-0004`), single-flight refresh locking, CSRF protection, Server Components for dashboard layout/initial reads, feature-based module organization (`src/features/*`), `POST /api/v1/auth/logout-all` on `identity-service`, and Vietnamese (`VI`) default UI (keeping `VI/EN` and `Dark/Light` switchers).
+- **Dependencies**: `FE1`, `M10`. | **Status**: `NOT_STARTED`
+
+### FE3 — OpenAPI Typegen, Vitest Suite & Security E2E Gates
+- **Objective**: Complete full OpenAPI 3.1 request/response schemas in [openapi.yaml](../api-contracts/openapi.yaml), generate TypeScript contracts via `openapi-typescript`, establish Vitest unit/component tests (CSRF, cookies, single-flight refresh lock, forms/tables), and expand Playwright E2E to all 10 core workflows plus security checks (zero `localStorage` tokens, `HttpOnly` cookie flags, CSRF rejection, RBAC isolation).
+- **Dependencies**: `FE2`. | **Status**: `NOT_STARTED`
+
 ### M10 — Containerized Development Environment
 - **Objective**: Multi-service Dockerfiles, Docker Compose stack, local service networking, environment templates, health checks, synthetic seed data, and local integration tests.
 - **Dependencies**: `M2`–`M9`. | **Status**: `ACCEPTED` (`f8b85c0` on `backend`; multi-stage Go/Next.js Dockerfiles, Postgres init + idempotent `migrate-all.sh` + `seed.sql`, and full 9-container live BFF smoke verification).
 
 ### M11 — First AWS Deployment
-- **Objective**: Provision minimum necessary AWS foundation (IAM least privilege, VPC public/private subnets, ALB, ECR, ECS, private RDS PostgreSQL, Secrets Manager, CloudWatch, AWS Budgets) with Project Owner approval before any billable resource creation.
-- **Dependencies**: `M10`. | **Status**: `NOT_STARTED`
+- **Objective**: Provision minimum necessary AWS foundation (IAM least privilege, VPC public/private subnets, ALB, ECR, ECS including `apps/web` per [ADR-0005](../adr/0005-aws-frontend-hosting-ecs-vs-amplify.md), private RDS PostgreSQL, Redis/Valkey session store, Secrets Manager, CloudWatch, AWS Budgets) with Project Owner approval before any billable resource creation.
+- **Dependencies**: `M10`, `FE2`, `FE3`. | **Status**: `NOT_STARTED`
 
 ### M12 — Automated CI/CD & Infrastructure as Code
 - **Objective**: GitHub Actions (`gofmt`, `go vet`, `-race` tests, Docker image builds, deployment rollback safety) and modular Terraform with remote state and environment separation.

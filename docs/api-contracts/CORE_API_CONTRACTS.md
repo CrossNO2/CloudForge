@@ -28,11 +28,22 @@ This document defines the REST API v1 contracts for **ClubHub v3.0** (admin-firs
 | `POST /api/v1/auth/login` | Public (Rate-limited) | Admin login (`email`, `password`). Returns `access_token`, `refresh_token`, `expires_in`, `account`, `roles`. | `200 OK`; `401 UNAUTHORIZED`, `429 TOO_MANY_REQUESTS` (lockout) |
 | `POST /api/v1/auth/refresh` | Public (Refresh Token) | Rotate token pair (`refresh_token`). Revokes entire token family on reuse. | `200 OK`; `401 UNAUTHORIZED` |
 | `POST /api/v1/auth/logout` | Authenticated | Revoke current refresh token (`refresh_token`). | `204 No Content`; `401 UNAUTHORIZED` |
+| `POST /api/v1/auth/logout-all` *(planned `FE2`)* | Authenticated | Revoke all active sessions and refresh token families for caller's `account_id`. | `204 No Content`; `401 UNAUTHORIZED` |
 | `GET /api/v1/auth/me` | Authenticated | Return current admin account and active `(club_id, department_id, role_code)` bindings. | `200 OK`; `401 UNAUTHORIZED` |
 | `POST /api/v1/accounts` | `SUPER_ADMIN` | Global platform admin account provisioning (`email`, `password`, `full_name`, initial role binding). | `201 Created`; `403 FORBIDDEN`, `409 RESOURCE_CONFLICT`, `422 VALIDATION_ERROR` |
 | `POST /api/v1/clubs/{club_id}/admin-accounts` | `SUPER_ADMIN` / `CLUB_ADMIN` | Provision club-scoped admin account (`BOARD_MEMBER` or `DEPARTMENT_LEADER` within `{club_id}`; cannot grant `SUPER_ADMIN` or cross-club roles). | `201 Created`; `403 FORBIDDEN`, `409 RESOURCE_CONFLICT`, `422 VALIDATION_ERROR` |
 | `POST /api/v1/clubs/{club_id}/accounts/{account_id}/roles` | `SUPER_ADMIN` / `CLUB_ADMIN` | Grant scoped admin role (`role_code`, optional `department_id`). | `201 Created`; `403 FORBIDDEN`, `409 RESOURCE_CONFLICT` |
 | `DELETE /api/v1/clubs/{club_id}/accounts/{account_id}/roles/{assignment_id}` | `SUPER_ADMIN` / `CLUB_ADMIN` | Revoke role assignment (`revoked_at = NOW()`). | `204 No Content`; `403 FORBIDDEN`, `404 NOT_FOUND` |
+
+### 2.1 Browser-Facing Next.js BFF Endpoints ([ADR-0004](../adr/0004-nextjs-bff-session-and-csrf.md), `FE2`)
+
+| Method & Path | Protection | Purpose |
+|---|---|---|
+| `POST /api/auth/login` | Same-Origin check | Authenticates against `identity-service`, stores tokens in server-side Redis `SessionStore`, sets `HttpOnly` `sid` + CSRF cookies, returns `{ account, roles }` only (no tokens). |
+| `POST /api/auth/logout` | Cookie + CSRF | Deletes server session, clears `sid` cookie, and notifies `identity-service /logout`. |
+| `POST /api/auth/refresh` | Cookie + CSRF + Single-Flight Lock | Refreshes access token server-side under `lock:refresh:{sid}`. |
+| `GET /api/auth/session` | Cookie | Returns current authenticated `{ account, roles }` (never exposes JWT/refresh token). |
+| `* /api/v1/{allowlisted_path}` | Cookie + CSRF (mutations) | Allowlisted server-to-server proxy forwarding `Authorization: Bearer <access_token>` and `X-Request-ID` to the owning Go microservice at runtime. |
 
 ---
 

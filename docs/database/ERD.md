@@ -124,3 +124,12 @@ Each service owns a local append-only `audit_logs` table inside its own PostgreS
 | Table | Key Columns & Types | Constraints & Indexes |
 |---|---|---|
 | `audit_logs` | `id UUID PK`, `club_id UUID`, `actor_account_id UUID`, `action VARCHAR(100) NOT NULL`, `entity_type VARCHAR(50) NOT NULL`, `entity_id UUID`, `metadata JSONB NOT NULL DEFAULT '{}'`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` | `INDEX(club_id, created_at DESC)`, `INDEX(entity_type, entity_id, created_at DESC)`, `INDEX(actor_account_id, created_at DESC)` |
+
+---
+
+### 3.7 Next.js BFF Ephemeral Session Store (Redis / Valkey, Strictly Isolated from PostgreSQL)
+
+Per [ADR-0004](../adr/0004-nextjs-bff-session-and-csrf.md), the Next.js BFF never connects to PostgreSQL. Browser session tokens (`access_token`, rotated `refresh_token`, `account`, `roles`) are stored exclusively in Redis/Valkey:
+- `sess:{sid}` — Encrypted/JSON session payload (`TTL = 168h`).
+- `user_sessions:{account_id}` — Index of active `sid` values for bulk `logout-all` revocation.
+- `lock:refresh:{sid}` — Short-lived distributed lock (`PX 5000`) preventing concurrent refresh-token rotation collisions across multiple Next.js instances.

@@ -22,6 +22,13 @@ coverage.*
 *.prof
 *.pprof
 
+# Node / Next.js frontend artifacts
+node_modules/
+.next/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
 # Terraform state & local cache
 .terraform/
 .terraform.lock.hcl

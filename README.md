@@ -28,8 +28,9 @@ Initial stakeholder: **CLB Vẽ — HAU**.
 
 | Layer | Technology |
 |---|---|
+| Frontend & BFF | TypeScript, Next.js (App Router + Route Handlers BFF), React, Tailwind CSS, `shadcn/ui`, React Hook Form, Zod, TanStack Query, Playwright, Vitest |
 | Backend | Go (`net/http`, `Chi`, `pgx`, `sqlc`, `golang-migrate`, `go-playground/validator`, `slog`) |
-| Database | PostgreSQL (Amazon RDS in cloud) |
+| Database & Session Store | PostgreSQL (Amazon RDS in cloud), Redis / Valkey (ephemeral Next.js BFF sessions) |
 | Testing & Profiling | Go `testing`, `Testcontainers for Go`, `pprof`, `k6` |
 | Containers & Orchestration | Docker, Docker Compose, Amazon ECR, Amazon ECS, AWS ALB |
 | Cloud & IaC | AWS (VPC, IAM, S3, SQS, Secrets Manager, CloudWatch), Terraform |
@@ -49,6 +50,10 @@ Initial stakeholder: **CLB Vẽ — HAU**.
 - [Engineering Conventions](docs/architecture/CONVENTIONS.md) — Git workflow, error envelope, logging, and Go standards.
 - [ADR-0001: Architecture & Tech Stack](docs/adr/0001-architecture-and-tech-stack.md)
 - [ADR-0002: Pivot to v3.0 Admin-First Real-World Edition](docs/adr/0002-v3-admin-first-pivot.md)
+- [ADR-0003: Next.js Admin Web Application Frontend (`apps/web`)](docs/adr/0003-nextjs-admin-frontend.md)
+- [ADR-0004: Next.js BFF Session Strategy, Token Lifecycle & CSRF Protection](docs/adr/0004-nextjs-bff-session-and-csrf.md)
+- [ADR-0005: AWS Frontend Hosting — ECS Fargate + ALB vs Amplify](docs/adr/0005-aws-frontend-hosting-ecs-vs-amplify.md)
+- [ADR-0006: Frontend Milestone Extension (`FE2`, `FE3`) & Branch Synchronization](docs/adr/0006-frontend-milestone-extension-and-branches.md)
 
 ## Project Philosophy
 

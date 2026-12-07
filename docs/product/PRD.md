@@ -46,11 +46,12 @@ Only authorized administrative users hold login accounts in MVP:
 
 ## 3. Core Product Modules
 
-### Module 1 — Identity & Access Management (`identity-service`)
-- **FR-1.1 Admin Login / Logout & Token Lifecycle**: Authenticate authorized accounts with bcrypt/Argon2id password verification, short-lived JWT access tokens, and rotating opaque refresh tokens (SHA-256 hashed in DB, family revocation on reuse).
+### Module 1 — Identity & Access Management (`identity-service` + Next.js BFF)
+- **FR-1.1 Admin Login / Logout & Token Lifecycle**: Authenticate authorized accounts with bcrypt/Argon2id password verification, short-lived JWT access tokens, and rotating opaque refresh tokens (SHA-256 hashed in DB, family revocation on reuse). Browser sessions are mediated exclusively by the Next.js BFF using `HttpOnly` cookies backed by a server-side session store (zero `localStorage` tokens), supporting single-session logout and global `logout-all`.
 - **FR-1.2 Admin-Managed Account Creation**: Authorized admins (`SUPER_ADMIN` / `CLUB_ADMIN`) provision and manage administrative accounts (plus controlled initial `SUPER_ADMIN` bootstrap). Public self-registration is disabled in MVP.
 - **FR-1.3 Scoped RBAC**: Manage role and permission bindings scoped to `(account_id, club_id, optional department_id)`.
-- **FR-1.4 Security Controls**: Failed-login rate limiting / temporary lockout, zero plaintext passwords, zero sensitive tokens in responses/logs, and audit logging for logins, account creation, and role changes.
+- **FR-1.4 Security Controls**: Failed-login rate limiting / temporary lockout, zero plaintext passwords, zero sensitive tokens in responses/logs, CSRF validation on cookie-authenticated mutations, and audit logging for logins, account creation, and role changes.
+- **FR-1.5 UI Language & Preferences**: Vietnamese (`VI`) default administrative interface with optional English (`EN`) and Dark/Light theme switching.
 
 ### Module 2 — Member Management (`member-service`)
 - **FR-2.1 Flexible Member Profiles**: Support `member_code`, `full_name`, `date_of_birth` (optional), `email`, `phone`, `gender` (optional), `hometown` (optional), `university_cohort`, `club_cohort`, `status`, `joined_at`, and current department reference. Only collect fields actually required by the club.
