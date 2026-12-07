@@ -1,0 +1,49 @@
+services:
+  agent-hub-api:
+    build:
+      context: ./services/agent-hub-api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      AGENT_HUB_HOST: "0.0.0.0"
+      AGENT_HUB_PORT: "8090"
+      AGENT_HUB_PROVIDER: ${AGENT_HUB_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AGENT_HUB_PG_HOST: postgres
+      AGENT_HUB_PG_PORT: "5432"
+      AGENT_HUB_PG_USER: ${POSTGRES_USER:-clubhub}
+      AGENT_HUB_PG_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      AGENT_HUB_PG_DB: agent_hub_db
+      AGENT_HUB_ARTIFACTS_DIR: /app/artifacts_data
+    ports:
+      - "${AGENT_HUB_API_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - cloudforge-net
+
+  agent-hub-web:
+    build:
+      context: ./apps/agent-hub
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      agent-hub-api:
+        condition: service_healthy
+    environment:
+      AGENT_HUB_API_URL: http://agent-hub-api:8090
+      PORT: "3001"
+    ports:
+      - "${AGENT_HUB_WEB_PORT:-3001}:3001"
+    networks:
+      - cloudforge-net
+
+networks:
+  cloudforge-net:
+    external: true
+    name: cloudforge_cloudforge-net
