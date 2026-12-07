@@ -423,3 +423,135 @@ func TestSpreadsheetSyncEndToEndIntegration(t *testing.T) {
 		t.Fatalf("unexpected audit counts: confirmed=%d (want 2), cancelled=%d (want 1)", confirmedAuditCount, cancelledAuditCount)
 	}
 }
+
+func TestGoogleSheetsSyncEndToEndIntegration(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping Google Sheets integration test")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("pgxpool.New: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	verifier, err := auth.NewVerifier(testJWTSecret, "clubhub-identity")
+	if err != nil {
+		t.Fatalf("NewVerifier: %v", err)
+	}
+
+	sheetsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v4/spreadsheets/1SheetDemoIDForCloudForge123/values/Sheet1!A1:Z1000" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"range": "Sheet1!A1:Z1000",
+			"values": [][]string{
+				{"MSSV", "Ho Ten", "Email", "SDT"},
+				{"GS101", "Hoang Minh K", "k.hoang@club.edu", "0912345678"},
+				{"GS102", "Le Thu M", "m.le@club.edu", "0987654321"},
+			},
+		})
+	}))
+	t.Cleanup(sheetsSrv.Close)
+
+	fetcher := clubsSync.NewHTTPGoogleSheetsFetcher(sheetsSrv.URL, "", "test-token", sheetsSrv.Client())
+	memberSvc := member.NewService(pool, testLogger())
+	memberHandler := NewMemberHandler(memberSvc, testLogger())
+	syncSvc := clubsSync.NewService(pool, testLogger()).WithSheetsFetcher(fetcher)
+	syncHandler := NewSyncHandler(syncSvc, testLogger())
+	router := NewRouter(testLogger(), pool, verifier, memberHandler, syncHandler)
+
+	clubID := uuid.New()
+	deptArtID := uuid.New()
+	clubAdminToken := issueTestJWT(t, uuid.New(), "admin@gsheet.edu", []auth.RoleBinding{
+		{RoleCode: "CLUB_ADMIN", ClubID: &clubID},
+	})
+	deptLeaderToken := issueTestJWT(t, uuid.New(), "leader@gsheet.edu", []auth.RoleBinding{
+		{RoleCode: "DEPARTMENT_LEADER", ClubID: &clubID, DepartmentID: &deptArtID},
+	})
+
+	testStartedAt := time.Now().UTC().Add(-2 * time.Second)
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM audit_logs WHERE club_id = $1 AND created_at >= $2", clubID, testStartedAt)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM member_import_records WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM sync_conflicts WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM external_record_links WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM sync_run_items WHERE sync_run_id IN (SELECT id FROM sync_runs WHERE club_id = $1)", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM sync_runs WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM data_source_field_mappings WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM data_sources WHERE club_id = $1", clubID)
+		_, _ = pool.Exec(cleanupCtx, "DELETE FROM members WHERE club_id = $1", clubID)
+	})
+
+	baseSyncPath := fmt.Sprintf("/api/v1/clubs/%s/sync", clubID)
+	rec := doJSONRequest(t, router, http.MethodPost, baseSyncPath+"/sources", map[string]any{
+		"source_type":          "GOOGLE_SHEETS",
+		"source_name":          "Live Member Google Form",
+		"external_resource_id": "1SheetDemoIDForCloudForge123",
+		"field_mappings": map[string]string{
+			"MSSV":   "member_code",
+			"Ho Ten": "full_name",
+			"Email":  "email",
+			"SDT":    "phone",
+		},
+	}, clubAdminToken)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create GOOGLE_SHEETS source status = %d, want 201 (%s)", rec.Code, rec.Body.String())
+	}
+	var source clubsSync.DataSourceView
+	if err := json.Unmarshal(rec.Body.Bytes(), &source); err != nil {
+		t.Fatalf("unmarshal source: %v", err)
+	}
+
+	// DEPARTMENT_LEADER cannot trigger Google Sheets preview (403 Forbidden).
+	rec = doJSONRequest(t, router, http.MethodPost, baseSyncPath+"/google-sheets/preview", map[string]any{
+		"data_source_id": source.ID,
+	}, deptLeaderToken)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for DEPARTMENT_LEADER google-sheets preview, got %d", rec.Code)
+	}
+
+	// CLUB_ADMIN fetches live sheet grid -> PENDING preview run with 2 NEW items.
+	rec = doJSONRequest(t, router, http.MethodPost, baseSyncPath+"/google-sheets/preview", map[string]any{
+		"data_source_id": source.ID,
+	}, clubAdminToken)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("google-sheets preview status = %d, want 201 (%s)", rec.Code, rec.Body.String())
+	}
+	var preview clubsSync.SyncRunDetailView
+	if err := json.Unmarshal(rec.Body.Bytes(), &preview); err != nil {
+		t.Fatalf("unmarshal preview: %v", err)
+	}
+	if preview.Run.Status != "PENDING" || preview.Run.TotalRead != 2 || preview.Run.CreatedCount != 2 {
+		t.Fatalf("unexpected google sheet preview counts: %+v", preview.Run)
+	}
+
+	// Confirm run writes 2 members into member_db idempotently.
+	rec = doJSONWithHeaders(t, router, http.MethodPost, fmt.Sprintf("%s/runs/%s/confirm", baseSyncPath, preview.Run.ID), nil, clubAdminToken, map[string]string{
+		"Idempotency-Key": "idem-gsheet-001",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm google-sheets run status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSONRequest(t, router, http.MethodGet, fmt.Sprintf("/api/v1/clubs/%s/members", clubID), nil, clubAdminToken)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list members status = %d, want 200", rec.Code)
+	}
+	var listPage member.MemberListPage
+	if err := json.Unmarshal(rec.Body.Bytes(), &listPage); err != nil {
+		t.Fatalf("unmarshal members: %v", err)
+	}
+	if listPage.Pagination.TotalItems != 2 {
+		t.Fatalf("expected 2 members inserted from Google Sheet, got %d", listPage.Pagination.TotalItems)
+	}
+}

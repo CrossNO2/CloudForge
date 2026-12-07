@@ -71,6 +71,7 @@ func NewRouter(logger *slog.Logger, db Pinger, verifier *auth.Verifier, memberHa
 					syncRouter.Post("/sources", syncHandler.CreateSource)
 					syncRouter.Get("/sources", syncHandler.ListSources)
 					syncRouter.Post("/imports/preview", syncHandler.PreviewImport)
+					syncRouter.Post("/google-sheets/preview", syncHandler.PreviewGoogleSheet)
 					syncRouter.Get("/runs", syncHandler.ListSyncRuns)
 					syncRouter.Post("/runs/{sync_run_id}/confirm", syncHandler.ConfirmSyncRun)
 					syncRouter.Post("/runs/{sync_run_id}/cancel", syncHandler.CancelSyncRun)
