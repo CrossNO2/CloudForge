@@ -169,9 +169,9 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
 | `AI-01` | LLM-Assisted Software Engineering | AI Phase 1 | Engineering Guidelines & Templates | Slice A0, `FE2`, `FE3` | `ACCEPTED` |
 | `AI-02` | Agent Skills Engineering | AI Phase 1 | Repo-Local `skills/` Library & Evals | `AI-01` | `ACCEPTED` |
 | `AI-03` | MCP Engineering | AI Phase 2 | Controlled Read-Only MCP Servers | `AI-01` | `ACCEPTED` |
-| `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `VERIFIED` |
-| `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `VERIFIED` |
-| `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `NOT_STARTED` |
+| `AI-04` | Multi-Agent Orchestration | AI Phase 3 | First 3–4 Role ClubHub Workflow | `AI-02`, `AI-03` | `ACCEPTED` |
+| `AI-05` | Workflow Engineering | AI Phase 3 | FastAPI Runtime, State Machine & HITL | `AI-03`, `AI-04` | `ACCEPTED` |
+| `AI-06` | CloudForge Agent Hub UI MVP | AI Phase 4 | Independent `apps/agent-hub/` Console | `AI-05` | `VERIFIED` |
 | `AI-07` | Governance & Agent Observability | AI Phase 5 | Evals, OTel Traces & Cost Metrics | `AI-05`, `AI-06` | `NOT_STARTED` |
 | `AI-08` | Independent Cloud Deployment | AI Phase 6 | Isolated AWS ECS / RDS / S3 Deploy | `AI-07`, `M11`, `M12` | `NOT_STARTED` |
 
@@ -202,7 +202,7 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
   - Defined 4 role-scoped specialized agents (`architect-agent`, `backend-agent`, `frontend-agent`, `qa-security-reviewer`) plus a comparison `single-agent-generalist` in `services/agent-hub-api/app/registries.py` with explicit skill routing and default-deny tool allowlists.
   - Enforced disjoint specialist path decomposition via `validate_non_overlapping_ownership` (`FILE_OWNERSHIP_CONFLICT` failure guard) and sequential specialist + security review handoffs.
   - Ran `tests/benchmark_single_vs_multi.py` across 3 representative ClubHub tasks under `MockModelProvider` against live `agent_hub_db` and recorded structural baseline results in `docs/ai/evals/single-vs-multi-agent-baseline.md`.
-- **Dependencies**: `AI-02`, `AI-03`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-02`, `AI-03`. | **Status**: `ACCEPTED` (pushed `96c2837` on `ai-hub`)
 
 ### AI-05 — Workflow Engineering
 - **Objective**: Implement `services/agent-hub-api/` (Python FastAPI + Pydantic v2 + `agent_hub_db`), Google Gemini API + `MockProvider`, explicit checkpointed workflow state machine, retry/timeout/budget guardrails, and HITL approvals.
@@ -211,11 +211,15 @@ This parallel track introduces CloudForge's **Hybrid AI Agent Hub** ([ADR-0007](
   - Implemented `GeminiModelProvider` (`x-goog-api-key`, structured JSON output, secret redaction, bounded `429`/5xx retries) alongside deterministic `MockModelProvider`.
   - Implemented explicit checkpointed state machine (`WorkflowOrchestrator`), `idempotency_key` resume (`resume_workflow`), dual HITL approval gates (`PLAN_APPROVAL`, `FINAL_ACCEPTANCE`) with `REVISION_REQUESTED` loop, budget/max-steps guardrails, reference-by-ID redacted artifacts, and default-deny `ToolExecutor` persisted in `tool_audit_logs`.
   - Verified with `.venv\Scripts\python.exe -m pytest -v` against live `agent_hub_db` (`12 passed` across `test_providers.py`, `test_orchestrator_e2e.py`, and `test_api_fastapi.py`).
-- **Dependencies**: `AI-03`, `AI-04`. | **Status**: `VERIFIED`
+- **Dependencies**: `AI-03`, `AI-04`. | **Status**: `ACCEPTED` (pushed `96c2837` on `ai-hub`)
 
 ### AI-06 — CloudForge Agent Hub UI MVP
 - **Objective**: Build the decoupled `apps/agent-hub/` Next.js console for Agent Registry, Skills Registry, MCP Registry, Workflow Manager/History, and Approval Center.
-- **Dependencies**: `AI-05`. | **Status**: `NOT_STARTED`
+- **Progress**:
+  - Built independent Next.js 15 App Router console `apps/agent-hub/` (port `3001`) strictly decoupled from `apps/web/`, communicating with `services/agent-hub-api` via same-origin allowlisted BFF route `/api/hub/[...path]` (`isAllowedHubPath` blocking unallowlisted routes, unsupported methods, and `..` traversals with HTTP `403`).
+  - Implemented all 5 Release 1 MVP views: Workflow Manager (`/`, `/workflows/[id]` with checkpoint timeline, execution contracts, non-overlapping file ownership, artifact modal inspector, Start/Resume/Cancel controls), Approval Center (`/approvals` with `PLAN_APPROVAL`/`FINAL_ACCEPTANCE` & required audit comment), Agent Registry (`/agents`), Skills Registry (`/skills`), and MCP Registry (`/mcp`).
+  - Verified with Vitest (`3` test files, `5 passed` across `allowlist.test.ts`, `approval-center.test.tsx`, `workflows-dashboard.test.tsx`), `next build` (`8/8` routes static/dynamic clean), `tsc --noEmit` (exit `0`), HTTP `200`/`403` proxy smoke checks, and live full-stack browser E2E against `agent-hub-api` + `agent_hub_db` (`COMPLETED` multi-agent workflow with zero console/API errors).
+- **Dependencies**: `AI-05`. | **Status**: `VERIFIED`
 
 ### AI-07 — Governance & Agent Observability
 - **Objective**: Implement golden eval datasets, Single vs Multi-Agent comparison reports, OpenTelemetry traces, token/cost telemetry, and security/redaction regression tests.
