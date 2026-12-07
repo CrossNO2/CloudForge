@@ -1,23 +1,114 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+  --jb-canvas: #ffffff;
+  --jb-chrome: #f7f8fa;
+  --jb-surface: #ffffff;
+  --jb-surface-subtle: #f2f4f8;
+  --jb-border: #d3d5db;
+  --jb-border-subtle: #e6e8ee;
+  --jb-hover: #ebecf0;
+  --jb-selection: #d4e2ff;
+  --jb-accent: #3574f0;
+  --jb-accent-hover: #2c64d8;
+  --jb-accent-tint: rgba(53, 116, 240, 0.1);
+  --jb-text: #080808;
+  --jb-text-secondary: #5a5d6b;
+  --jb-text-muted: #818594;
+  --jb-success-text: #1e7e34;
+  --jb-success-bg: #eaf7ee;
+  --jb-success-border: #b7e1c2;
+  --jb-warning-text: #945c00;
+  --jb-warning-bg: #fff6e5;
+  --jb-warning-border: #f3d08a;
+  --jb-danger-text: #c62828;
+  --jb-danger-bg: #fdecec;
+  --jb-danger-border: #f5b8b8;
+  --jb-purple-text: #6d3fd4;
+  --jb-purple-bg: #f3edff;
+  --jb-purple-border: #d6c2fa;
+}
+
+.dark {
+  color-scheme: dark;
+  --jb-canvas: #1e1f22;
+  --jb-chrome: #2b2d30;
+  --jb-surface: #25272a;
+  --jb-surface-subtle: #1a1b1e;
+  --jb-border: #393b40;
+  --jb-border-subtle: #323438;
+  --jb-hover: #35373b;
+  --jb-selection: #2e436e;
+  --jb-accent: #3574f0;
+  --jb-accent-hover: #4682fa;
+  --jb-accent-tint: rgba(53, 116, 240, 0.16);
+  --jb-text: #dfe1e5;
+  --jb-text-secondary: #9da0a8;
+  --jb-text-muted: #6f737a;
+  --jb-success-text: #57965c;
+  --jb-success-bg: rgba(87, 150, 92, 0.16);
+  --jb-success-border: rgba(87, 150, 92, 0.36);
+  --jb-warning-text: #e09b3d;
+  --jb-warning-bg: rgba(224, 155, 61, 0.16);
+  --jb-warning-border: rgba(224, 155, 61, 0.36);
+  --jb-danger-text: #e35d6a;
+  --jb-danger-bg: rgba(227, 93, 106, 0.16);
+  --jb-danger-border: rgba(227, 93, 106, 0.36);
+  --jb-purple-text: #a57bf5;
+  --jb-purple-bg: rgba(165, 123, 245, 0.16);
+  --jb-purple-border: rgba(165, 123, 245, 0.36);
+}
+
 @theme inline {
-  --color-background: #0b0f17;
-  --color-foreground: #f1f5f9;
-  --color-card: #121826;
-  --color-card-foreground: #f1f5f9;
-  --color-border: #1e293b;
-  --color-muted: #1e293b;
-  --color-muted-foreground: #94a3b8;
-  --color-primary: #3b82f6;
+  --color-background: var(--jb-canvas);
+  --color-foreground: var(--jb-text);
+  --color-card: var(--jb-surface);
+  --color-card-foreground: var(--jb-text);
+  --color-border: var(--jb-border);
+  --color-muted: var(--jb-surface-subtle);
+  --color-muted-foreground: var(--jb-text-secondary);
+  --color-primary: var(--jb-accent);
   --color-primary-foreground: #ffffff;
-  --color-destructive: #ef4444;
+  --color-destructive: var(--jb-danger-text);
   --color-destructive-foreground: #ffffff;
-  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 
 body {
-  background-color: var(--color-background);
-  color: var(--color-foreground);
+  background-color: var(--jb-canvas);
+  color: var(--jb-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* JetBrains thin IDE scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--jb-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--jb-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

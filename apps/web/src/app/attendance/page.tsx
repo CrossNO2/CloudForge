@@ -1,17 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api/client";
-import type { AttendanceSessionView, EventListPage, SessionAttendanceView } from "@/lib/api/types";
+import type { AttendanceSessionView, EventListPage, MemberListPage, SessionAttendanceView } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
 
 export default function AttendancePage() {
@@ -23,12 +24,19 @@ export default function AttendancePage() {
   const [sessionName, setSessionName] = useState("Morning Session");
   const [memberId, setMemberId] = useState("");
   const [status, setStatus] = useState<"PRESENT" | "ABSENT" | "EXCUSED">("PRESENT");
+  const [correctionReason, setCorrectionReason] = useState("Updated via Admin Attendance Console");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const eventsQuery = useQuery({
     queryKey: ["events", activeClubId],
     enabled: Boolean(activeClubId),
     queryFn: () => apiRequest<EventListPage>(`/api/v1/clubs/${activeClubId}/events?page=1&page_size=20`),
+  });
+
+  const membersQuery = useQuery({
+    queryKey: ["attendance-members-picker", activeClubId],
+    enabled: Boolean(activeClubId),
+    queryFn: () => apiRequest<MemberListPage>(`/api/v1/clubs/${activeClubId}/members?page=1&page_size=100`),
   });
 
   const sessionsQuery = useQuery({
@@ -48,6 +56,16 @@ export default function AttendancePage() {
         `/api/v1/clubs/${activeClubId}/events/${selectedEventId}/attendance-sessions/${selectedSessionId}/records`,
       ),
   });
+
+  const memberById = useMemo(
+    () => new Map((membersQuery.data?.data ?? []).map((m) => [m.id, m])),
+    [membersQuery.data],
+  );
+
+  const recordById = useMemo(
+    () => new Map((recordsQuery.data?.records ?? []).map((r) => [r.id, r])),
+    [recordsQuery.data],
+  );
 
   const createSessionMutation = useMutation({
     mutationFn: () => {
@@ -70,6 +88,7 @@ export default function AttendancePage() {
       setSelectedSessionId(s.id);
       setFeedback(`Session "${s.name}" created.`);
       queryClient.invalidateQueries({ queryKey: ["attendance-sessions", activeClubId, selectedEventId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Create session failed"),
   });
@@ -84,6 +103,7 @@ export default function AttendancePage() {
       setFeedback(`Session is now ${s.status}.`);
       queryClient.invalidateQueries({ queryKey: ["attendance-sessions", activeClubId, selectedEventId] });
     },
+    onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Session transition failed"),
   });
 
   const recordSingleMutation = useMutation({
@@ -101,6 +121,7 @@ export default function AttendancePage() {
       queryClient.invalidateQueries({
         queryKey: ["attendance-records", activeClubId, selectedEventId, selectedSessionId],
       });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Record failed"),
   });
@@ -119,6 +140,7 @@ export default function AttendancePage() {
       queryClient.invalidateQueries({
         queryKey: ["attendance-records", activeClubId, selectedEventId, selectedSessionId],
       });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Bulk import failed"),
   });
@@ -127,32 +149,32 @@ export default function AttendancePage() {
     mutationFn: ({ recordId, toStatus }: { recordId: string; toStatus: "PRESENT" | "ABSENT" | "EXCUSED" }) =>
       apiRequest(`/api/v1/clubs/${activeClubId}/attendance-records/${recordId}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: toStatus, reason: "Updated via Admin Attendance Console" }),
+        body: JSON.stringify({
+          status: toStatus,
+          reason: correctionReason.trim() || "Updated via Admin Attendance Console",
+        }),
       }),
     onSuccess: () => {
       setFeedback("Attendance corrected with audit reason.");
       queryClient.invalidateQueries({
         queryKey: ["attendance-records", activeClubId, selectedEventId, selectedSessionId],
       });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Correction failed"),
   });
 
   return (
     <AdminShell>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Admin-Managed Attendance</h1>
-          <p className="text-sm text-slate-400">
+      <div className="space-y-5">
+        <div className="border-b border-[var(--jb-border-subtle)] pb-4">
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">Admin-Managed Attendance</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
             Manage multi-session attendance (`SCHEDULED` → `OPEN` → `CLOSED`), import registered participants, and audit corrections.
           </p>
         </div>
 
-        {feedback && (
-          <div className="rounded-md border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-blue-200">
-            {feedback}
-          </div>
-        )}
+        <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
 
         <Card>
           <CardHeader>
@@ -160,8 +182,9 @@ export default function AttendancePage() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3 items-end">
             <div className="space-y-1 w-72">
-              <Label>Event</Label>
+              <Label htmlFor="att-event-select">Event</Label>
               <Select
+                id="att-event-select"
                 value={selectedEventId}
                 onChange={(e) => {
                   setSelectedEventId(e.target.value);
@@ -177,12 +200,14 @@ export default function AttendancePage() {
               </Select>
             </div>
             {selectedEventId && (
-              <div className="flex gap-2 items-end">
+              <div className="flex flex-wrap gap-2 items-end">
                 <div className="space-y-1">
-                  <Label>New Session Name</Label>
-                  <Input value={sessionName} onChange={(e) => setSessionName(e.target.value)} />
+                  <Label htmlFor="att-new-session">New Session Name</Label>
+                  <Input id="att-new-session" value={sessionName} onChange={(e) => setSessionName(e.target.value)} />
                 </div>
-                <Button onClick={() => createSessionMutation.mutate()}>Create Session</Button>
+                <Button onClick={() => createSessionMutation.mutate()} disabled={!sessionName.trim()}>
+                  Create Session
+                </Button>
               </div>
             )}
           </CardContent>
@@ -205,20 +230,27 @@ export default function AttendancePage() {
                 </TableHeader>
                 <TableBody>
                   {(sessionsQuery.data?.data ?? []).map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium text-white">{s.name}</TableCell>
-                      <TableCell>{s.session_type}</TableCell>
+                    <TableRow
+                      key={s.id}
+                      className={selectedSessionId === s.id ? "bg-[var(--jb-selection)]/40" : undefined}
+                    >
+                      <TableCell className="font-medium">{s.name}</TableCell>
+                      <TableCell className="font-mono text-xs">{s.session_type}</TableCell>
                       <TableCell>
                         <Badge variant={s.status === "OPEN" ? "success" : "secondary"}>{s.status}</Badge>
                       </TableCell>
-                      <TableCell className="text-right space-x-2">
+                      <TableCell className="text-right space-x-1.5">
                         {s.status === "SCHEDULED" && (
                           <Button size="sm" onClick={() => sessionTransitionMutation.mutate({ id: s.id, action: "open" })}>
                             Open
                           </Button>
                         )}
                         {s.status === "OPEN" && (
-                          <Button size="sm" variant="outline" onClick={() => sessionTransitionMutation.mutate({ id: s.id, action: "close" })}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => sessionTransitionMutation.mutate({ id: s.id, action: "close" })}
+                          >
                             Close
                           </Button>
                         )}
@@ -236,10 +268,10 @@ export default function AttendancePage() {
 
         {selectedSessionId && recordsQuery.data && (
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle>Session Records — {recordsQuery.data.session.name}</CardTitle>
-                <CardDescription>
+                <CardDescription className="font-mono">
                   Status: {recordsQuery.data.session.status} | Corrections logged: {recordsQuery.data.change_history.length}
                 </CardDescription>
               </div>
@@ -248,57 +280,148 @@ export default function AttendancePage() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <Input placeholder="Member UUID..." value={memberId} onChange={(e) => setMemberId(e.target.value)} />
-                <Select value={status} onChange={(e) => setStatus(e.target.value as "PRESENT" | "ABSENT" | "EXCUSED")} className="w-40">
-                  <option value="PRESENT">PRESENT</option>
-                  <option value="ABSENT">ABSENT</option>
-                  <option value="EXCUSED">EXCUSED</option>
-                </Select>
+              <div className="flex flex-wrap gap-2 items-end">
+                <div className="flex-1 min-w-56 space-y-1">
+                  <Label htmlFor="att-member-picker">Member</Label>
+                  <Select
+                    id="att-member-picker"
+                    value={memberId}
+                    onChange={(e) => setMemberId(e.target.value)}
+                  >
+                    <option value="">Select member...</option>
+                    {(membersQuery.data?.data ?? []).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.member_code} — {m.full_name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="w-40 space-y-1">
+                  <Label htmlFor="att-status-select">Status</Label>
+                  <Select
+                    id="att-status-select"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as "PRESENT" | "ABSENT" | "EXCUSED")}
+                  >
+                    <option value="PRESENT">PRESENT</option>
+                    <option value="ABSENT">ABSENT</option>
+                    <option value="EXCUSED">EXCUSED</option>
+                  </Select>
+                </div>
                 <Button onClick={() => recordSingleMutation.mutate()} disabled={!memberId}>
                   Record
                 </Button>
               </div>
 
+              {isClubWideAdmin && (
+                <div className="rounded-[6px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] p-3 space-y-1.5">
+                  <Label htmlFor="att-correction-reason">
+                    Mandatory Audit Correction Reason (applied when correcting existing records below)
+                  </Label>
+                  <Input
+                    id="att-correction-reason"
+                    value={correctionReason}
+                    onChange={(e) => setCorrectionReason(e.target.value)}
+                    placeholder="Reason for overriding recorded attendance status..."
+                  />
+                </div>
+              )}
+
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Member ID</TableHead>
+                    <TableHead>Member</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Correction (Club-wide Admin)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recordsQuery.data.records.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-mono text-xs">{r.member_id}</TableCell>
-                      <TableCell>
-                        <Badge variant={r.status === "PRESENT" ? "success" : "warning"}>{r.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        {isClubWideAdmin && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "EXCUSED" })}
-                            >
-                              Mark Excused
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "PRESENT" })}
-                            >
-                              Mark Present
-                            </Button>
-                          </>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {recordsQuery.data.records.map((r) => {
+                    const m = memberById.get(r.member_id);
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <div className="font-mono text-xs font-semibold">
+                            {m?.member_code ?? r.member_id}
+                          </div>
+                          {m && <div className="text-xs text-[var(--jb-text-secondary)]">{m.full_name}</div>}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              r.status === "PRESENT"
+                                ? "success"
+                                : r.status === "EXCUSED"
+                                  ? "warning"
+                                  : "destructive"
+                            }
+                          >
+                            {r.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right space-x-1.5">
+                          {isClubWideAdmin && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "PRESENT" })}
+                              >
+                                Mark Present
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "EXCUSED" })}
+                              >
+                                Mark Excused
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => correctMutation.mutate({ recordId: r.id, toStatus: "ABSENT" })}
+                              >
+                                Mark Absent
+                              </Button>
+                            </>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
+
+              {recordsQuery.data.change_history.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <div className="text-xs font-semibold text-[var(--jb-text)]">Correction Audit Trail</div>
+                  <div className="space-y-1.5">
+                    {recordsQuery.data.change_history.map((ch) => {
+                      const rec = recordById.get(ch.attendance_record_id);
+                      const m = rec ? memberById.get(rec.member_id) : undefined;
+                      return (
+                        <div
+                          key={ch.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <span className="font-mono font-semibold">
+                              {m?.member_code ?? ch.attendance_record_id.slice(0, 8)}
+                            </span>
+                            <span className="mx-2 font-mono text-[var(--jb-text-secondary)]">
+                              {ch.from_status ?? "INIT"} → {ch.to_status}
+                            </span>
+                            <span className="text-[var(--jb-text-secondary)]">— {ch.reason}</span>
+                          </div>
+                          <span className="font-mono text-[11px] text-[var(--jb-text-muted)]">
+                            {new Date(ch.changed_at).toLocaleString()}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

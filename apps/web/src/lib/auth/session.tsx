@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiRequest, configureApiTokenStore } from "@/lib/api/client";
-import type { AccountView, AuthResult, RoleBinding } from "@/lib/api/types";
+import type { AccountView, AuthResult, ClubView, RoleBinding } from "@/lib/api/types";
 
 interface StoredAuth {
   accessToken: string;
@@ -20,6 +20,8 @@ interface AuthContextValue {
   accessToken: string | null;
   account: AccountView | null;
   roles: RoleBinding[];
+  clubs: ClubView[];
+  activeClub: ClubView | null;
   activeClubId: string;
   availableClubIds: string[];
   isSuperAdmin: boolean;
@@ -36,9 +38,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<StoredAuth | null>(null);
+  const [discoveredClubs, setDiscoveredClubs] = useState<ClubView[]>([]);
 
   const persist = useCallback((next: StoredAuth | null) => {
     setSession(next);
+    if (!next) {
+      setDiscoveredClubs([]);
+    }
     if (typeof window !== "undefined") {
       if (next) {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -77,16 +83,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [session, persist]);
 
+  const isSuperAdmin = useMemo(
+    () => Boolean(session?.roles.some((r) => r.role_code === "SUPER_ADMIN" && !r.club_id)),
+    [session],
+  );
+
+  // Discover all registered clubs automatically for SUPER_ADMIN so global login lands on a working club scope.
+  useEffect(() => {
+    if (!isSuperAdmin || !session?.accessToken) {
+      setDiscoveredClubs([]);
+      return;
+    }
+
+    let cancelled = false;
+    apiRequest<{ data: ClubView[] }>("/api/v1/clubs")
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data ?? [];
+        setDiscoveredClubs(list);
+        if (list.length > 0) {
+          setSession((prev) => {
+            if (!prev || prev.activeClubId) return prev;
+            const updated = { ...prev, activeClubId: list[0].id };
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+            }
+            return updated;
+          });
+        }
+      })
+      .catch(() => {
+        // Silently ignore if organization-service is temporarily unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSuperAdmin, session?.accessToken]);
+
   const availableClubIds = useMemo(() => {
     if (!session) return [];
     const set = new Set<string>();
     for (const r of session.roles) {
       if (r.club_id) set.add(r.club_id);
     }
+    for (const c of discoveredClubs) {
+      set.add(c.id);
+    }
     return Array.from(set);
-  }, [session]);
+  }, [session, discoveredClubs]);
 
   const activeClubId = session?.activeClubId || availableClubIds[0] || "";
+
+  const activeClub = useMemo(
+    () => discoveredClubs.find((c) => c.id === activeClubId) ?? null,
+    [discoveredClubs, activeClubId],
+  );
 
   const setActiveClubId = useCallback(
     (clubId: string) => {
@@ -94,11 +146,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       persist({ ...session, activeClubId: clubId });
     },
     [session, persist],
-  );
-
-  const isSuperAdmin = useMemo(
-    () => Boolean(session?.roles.some((r) => r.role_code === "SUPER_ADMIN" && !r.club_id)),
-    [session],
   );
 
   const isClubWideAdmin = useMemo(() => {
@@ -162,6 +209,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessToken: session?.accessToken ?? null,
     account: session?.account ?? null,
     roles: session?.roles ?? [],
+    clubs: discoveredClubs,
+    activeClub,
     activeClubId,
     availableClubIds,
     isSuperAdmin,

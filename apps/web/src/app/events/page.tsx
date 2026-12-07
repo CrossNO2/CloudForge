@@ -1,19 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { CalendarPlus, UsersRound } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, apiRequest, makeIdempotencyKey } from "@/lib/api/client";
-import type { EventListPage, EventParticipantView, EventView } from "@/lib/api/types";
+import type { EventListPage, EventParticipantView, EventView, MemberListPage } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/session";
 
 const createEventSchema = z.object({
@@ -39,6 +42,12 @@ export default function EventsPage() {
     queryFn: () => apiRequest<EventListPage>(`/api/v1/clubs/${activeClubId}/events?page=1&page_size=20`),
   });
 
+  const membersQuery = useQuery({
+    queryKey: ["event-members-picker", activeClubId],
+    enabled: Boolean(activeClubId),
+    queryFn: () => apiRequest<MemberListPage>(`/api/v1/clubs/${activeClubId}/members?page=1&page_size=100`),
+  });
+
   const participantsQuery = useQuery({
     queryKey: ["event-participants", activeClubId, selectedEventId],
     enabled: Boolean(activeClubId && selectedEventId),
@@ -47,6 +56,16 @@ export default function EventsPage() {
         `/api/v1/clubs/${activeClubId}/events/${selectedEventId}/participants`,
       ),
   });
+
+  const memberById = useMemo(
+    () => new Map((membersQuery.data?.data ?? []).map((m) => [m.id, m])),
+    [membersQuery.data],
+  );
+
+  const selectedEvent = useMemo(
+    () => (eventsQuery.data?.data ?? []).find((e) => e.id === selectedEventId) ?? null,
+    [eventsQuery.data, selectedEventId],
+  );
 
   const form = useForm<CreateEventValues>({
     resolver: zodResolver(createEventSchema),
@@ -76,6 +95,7 @@ export default function EventsPage() {
       setSelectedEventId(ev.id);
       setFeedback(`Event "${ev.title}" created in DRAFT.`);
       queryClient.invalidateQueries({ queryKey: ["events", activeClubId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Failed to create event"),
   });
@@ -89,6 +109,7 @@ export default function EventsPage() {
     onSuccess: (ev) => {
       setFeedback(`Event "${ev.title}" transitioned to ${ev.status}.`);
       queryClient.invalidateQueries({ queryKey: ["events", activeClubId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Transition failed"),
   });
@@ -108,99 +129,150 @@ export default function EventsPage() {
       setFeedback("Participant registered atomically.");
       queryClient.invalidateQueries({ queryKey: ["event-participants", activeClubId, selectedEventId] });
       queryClient.invalidateQueries({ queryKey: ["events", activeClubId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview", activeClubId] });
     },
     onError: (err) => setFeedback(err instanceof ApiError ? err.message : "Registration failed"),
   });
 
   return (
     <AdminShell>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Event Management</h1>
-          <p className="text-sm text-slate-400">
+      <div className="space-y-5">
+        <div className="border-b border-[var(--jb-border-subtle)] pb-4">
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">Event Management</h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
             Create events, manage lifecycle transitions, and register active members with atomic capacity protection.
           </p>
         </div>
 
-        {feedback && (
-          <div className="rounded-md border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-blue-200">
-            {feedback}
-          </div>
-        )}
+        <FeedbackBanner message={feedback} onDismiss={() => setFeedback(null)} />
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Club Events</CardTitle>
+              <CardDescription>Click Roster to manage participants by member name</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Title</TableHead>
-                    <TableHead>Capacity</TableHead>
+                    <TableHead className="w-40">Capacity</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(eventsQuery.data?.data ?? []).map((ev) => (
-                    <TableRow key={ev.id}>
-                      <TableCell className="font-medium text-white">{ev.title}</TableCell>
-                      <TableCell>
-                        {ev.registered_count} / {ev.capacity}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={ev.status === "PUBLISHED" ? "success" : "secondary"}>{ev.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-2">
-                        {ev.status === "DRAFT" && (
-                          <Button size="sm" onClick={() => transitionMutation.mutate({ id: ev.id, action: "publish" })}>
-                            Publish
-                          </Button>
-                        )}
-                        {ev.status === "PUBLISHED" && (
-                          <Button size="sm" variant="outline" onClick={() => transitionMutation.mutate({ id: ev.id, action: "complete" })}>
-                            Complete
-                          </Button>
-                        )}
-                        <Button size="sm" variant="ghost" onClick={() => setSelectedEventId(ev.id)}>
-                          Roster
-                        </Button>
+                  {(eventsQuery.data?.data ?? []).length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center text-xs text-[var(--jb-text-secondary)]">
+                        No events created yet
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    (eventsQuery.data?.data ?? []).map((ev) => {
+                      const pct = Math.min(100, Math.round((ev.registered_count / Math.max(1, ev.capacity)) * 100));
+                      return (
+                        <TableRow
+                          key={ev.id}
+                          className={selectedEventId === ev.id ? "bg-[var(--jb-selection)]/40" : undefined}
+                        >
+                          <TableCell>
+                            <div className="font-medium text-[var(--jb-text)]">{ev.title}</div>
+                            {ev.location && (
+                              <div className="text-[11px] text-[var(--jb-text-secondary)]">{ev.location}</div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <div className="font-mono text-xs tabular-nums">
+                                {ev.registered_count} / {ev.capacity}
+                              </div>
+                              <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--jb-surface-subtle)]">
+                                <div
+                                  className="h-full rounded-full bg-[var(--jb-accent)]"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                ev.status === "PUBLISHED"
+                                  ? "success"
+                                  : ev.status === "CANCELLED"
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                            >
+                              {ev.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right space-x-1.5">
+                            {ev.status === "DRAFT" && (
+                              <Button
+                                size="sm"
+                                onClick={() => transitionMutation.mutate({ id: ev.id, action: "publish" })}
+                              >
+                                Publish
+                              </Button>
+                            )}
+                            {ev.status === "PUBLISHED" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => transitionMutation.mutate({ id: ev.id, action: "complete" })}
+                              >
+                                Complete
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" onClick={() => setSelectedEventId(ev.id)}>
+                              Roster
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
           </Card>
 
-          <div className="space-y-6">
+          <div className="space-y-5">
             <Card>
               <CardHeader>
-                <CardTitle>Create Event (DRAFT)</CardTitle>
+                <div className="flex items-center gap-2">
+                  <CalendarPlus className="h-4 w-4 text-[var(--jb-accent)]" />
+                  <CardTitle>Create Event (DRAFT)</CardTitle>
+                </div>
               </CardHeader>
               <CardContent>
                 <form onSubmit={form.handleSubmit((v) => createMutation.mutate(v))} className="space-y-3">
                   <div className="space-y-1">
-                    <Label>Title</Label>
-                    <Input placeholder="Outdoor Sketching" {...form.register("title")} />
+                    <Label htmlFor="ev-title">Title</Label>
+                    <Input id="ev-title" placeholder="Outdoor Sketching" {...form.register("title")} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Location</Label>
-                    <Input placeholder="HAU Courtyard" {...form.register("location")} />
+                    <Label htmlFor="ev-location">Location</Label>
+                    <Input id="ev-location" placeholder="HAU Courtyard" {...form.register("location")} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Capacity</Label>
-                    <Input type="number" {...form.register("capacity", { valueAsNumber: true })} />
+                    <Label htmlFor="ev-capacity">Capacity</Label>
+                    <Input
+                      id="ev-capacity"
+                      type="number"
+                      {...form.register("capacity", { valueAsNumber: true })}
+                    />
                   </div>
                   <div className="space-y-1">
-                    <Label>Starts At</Label>
-                    <Input type="datetime-local" {...form.register("starts_at")} />
+                    <Label htmlFor="ev-starts">Starts At</Label>
+                    <Input id="ev-starts" type="datetime-local" {...form.register("starts_at")} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Ends At</Label>
-                    <Input type="datetime-local" {...form.register("ends_at")} />
+                    <Label htmlFor="ev-ends">Ends At</Label>
+                    <Input id="ev-ends" type="datetime-local" {...form.register("ends_at")} />
                   </div>
                   <Button type="submit" className="w-full" disabled={createMutation.isPending}>
                     Create Event
@@ -212,27 +284,58 @@ export default function EventsPage() {
             {selectedEventId && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Participants Roster</CardTitle>
-                  <CardDescription className="font-mono text-xs">{selectedEventId}</CardDescription>
+                  <div className="flex items-center gap-2">
+                    <UsersRound className="h-4 w-4 text-[var(--jb-success-text)]" />
+                    <CardTitle>Participants Roster</CardTitle>
+                  </div>
+                  <CardDescription>{selectedEvent?.title ?? selectedEventId}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex gap-2">
-                    <Input
-                      placeholder="Member UUID..."
+                    <Select
+                      aria-label="Select member to register"
                       value={memberIdInput}
                       onChange={(e) => setMemberIdInput(e.target.value)}
-                    />
-                    <Button size="sm" onClick={() => addParticipantMutation.mutate()} disabled={!memberIdInput}>
+                    >
+                      <option value="">Select member...</option>
+                      {(membersQuery.data?.data ?? []).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.member_code} — {m.full_name}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button
+                      size="sm"
+                      onClick={() => addParticipantMutation.mutate()}
+                      disabled={!memberIdInput || addParticipantMutation.isPending}
+                    >
                       Register
                     </Button>
                   </div>
-                  <div className="space-y-1 max-h-48 overflow-auto text-xs">
-                    {(participantsQuery.data?.data ?? []).map((p) => (
-                      <div key={p.id} className="flex justify-between rounded bg-slate-950 p-2">
-                        <span className="font-mono">{p.member_id}</span>
-                        <Badge variant={p.status === "REGISTERED" ? "success" : "secondary"}>{p.status}</Badge>
-                      </div>
-                    ))}
+                  <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs">
+                    {(participantsQuery.data?.data ?? []).length === 0 ? (
+                      <div className="text-[var(--jb-text-muted)]">No participants registered yet</div>
+                    ) : (
+                      (participantsQuery.data?.data ?? []).map((p) => {
+                        const member = memberById.get(p.member_id);
+                        return (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between gap-2 rounded-[5px] border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] p-2"
+                          >
+                            <div className="min-w-0 truncate">
+                              <span className="font-mono font-semibold text-[var(--jb-text)]">
+                                {member?.member_code ?? p.member_id.slice(0, 8)}
+                              </span>
+                              {member && (
+                                <span className="ml-1.5 text-[var(--jb-text-secondary)]">{member.full_name}</span>
+                              )}
+                            </div>
+                            <Badge variant={p.status === "REGISTERED" ? "success" : "secondary"}>{p.status}</Badge>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </CardContent>
               </Card>

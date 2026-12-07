@@ -6,6 +6,7 @@ import { AdminShell } from "@/components/layout/admin-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -80,7 +81,15 @@ export default function SyncPage() {
   });
 
   const resolveConflictMutation = useMutation({
-    mutationFn: ({ runId, conflictId, status }: { runId: string; conflictId: string; status: "KEEP_CLUBHUB" | "USE_SOURCE" | "IGNORED" }) =>
+    mutationFn: ({
+      runId,
+      conflictId,
+      status,
+    }: {
+      runId: string;
+      conflictId: string;
+      status: "KEEP_CLUBHUB" | "USE_SOURCE" | "IGNORED";
+    }) =>
       apiRequest<SyncConflictView>(
         `/api/v1/clubs/${activeClubId}/sync/runs/${runId}/conflicts/${conflictId}/resolve`,
         { method: "POST", body: JSON.stringify({ resolution_status: status }) },
@@ -130,7 +139,9 @@ export default function SyncPage() {
         <Card>
           <CardHeader>
             <CardTitle>Restricted Area</CardTitle>
-            <CardDescription>Only CLUB_ADMIN, BOARD_MEMBER, or SUPER_ADMIN can manage spreadsheet synchronization.</CardDescription>
+            <CardDescription>
+              Only CLUB_ADMIN, BOARD_MEMBER, or SUPER_ADMIN can manage spreadsheet synchronization.
+            </CardDescription>
           </CardHeader>
         </Card>
       </AdminShell>
@@ -139,21 +150,19 @@ export default function SyncPage() {
 
   return (
     <AdminShell>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Spreadsheet Import &amp; Synchronization</h1>
-          <p className="text-sm text-slate-400">
+      <div className="space-y-5">
+        <div className="border-b border-[var(--jb-border-subtle)] pb-4">
+          <h1 className="text-xl font-bold tracking-tight text-[var(--jb-text)]">
+            Spreadsheet Import &amp; Synchronization
+          </h1>
+          <p className="mt-0.5 text-xs text-[var(--jb-text-secondary)]">
             Preview .csv / .xlsx uploads, resolve field conflicts explicitly, and apply non-destructive updates with Idempotency-Key.
           </p>
         </div>
 
-        {message && (
-          <div className="rounded-md border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-blue-200">
-            {message}
-          </div>
-        )}
+        <FeedbackBanner message={message} onDismiss={() => setMessage(null)} />
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>1. Data Source Configuration</CardTitle>
@@ -162,12 +171,20 @@ export default function SyncPage() {
             <CardContent className="space-y-3">
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2 space-y-1">
-                  <Label>Source Name</Label>
-                  <Input value={sourceName} onChange={(e) => setSourceName(e.target.value)} />
+                  <Label htmlFor="sync-source-name">Source Name</Label>
+                  <Input
+                    id="sync-source-name"
+                    value={sourceName}
+                    onChange={(e) => setSourceName(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-1">
-                  <Label>Type</Label>
-                  <Select value={sourceType} onChange={(e) => setSourceType(e.target.value as "CSV" | "EXCEL")}>
+                  <Label htmlFor="sync-source-type">Type</Label>
+                  <Select
+                    id="sync-source-type"
+                    value={sourceType}
+                    onChange={(e) => setSourceType(e.target.value as "CSV" | "EXCEL")}
+                  >
                     <option value="CSV">CSV</option>
                     <option value="EXCEL">EXCEL</option>
                   </Select>
@@ -187,7 +204,12 @@ export default function SyncPage() {
             <CardContent className="space-y-3">
               <div className="space-y-1">
                 <Label htmlFor="sync-source-select">Select Source</Label>
-                <Select id="sync-source-select" aria-label="Select Data Source" value={selectedSourceId} onChange={(e) => setSelectedSourceId(e.target.value)}>
+                <Select
+                  id="sync-source-select"
+                  aria-label="Select Data Source"
+                  value={selectedSourceId}
+                  onChange={(e) => setSelectedSourceId(e.target.value)}
+                >
                   <option value="">Choose data source...</option>
                   {(sourcesQuery.data?.data ?? []).map((src) => (
                     <option key={src.id} value={src.id}>
@@ -197,8 +219,13 @@ export default function SyncPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Spreadsheet File</Label>
-                <Input type="file" accept=".csv,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <Label htmlFor="sync-file-input">Spreadsheet File</Label>
+                <Input
+                  id="sync-file-input"
+                  type="file"
+                  accept=".csv,.xlsx"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
               </div>
               <Button onClick={() => previewMutation.mutate()} disabled={previewMutation.isPending}>
                 {previewMutation.isPending ? "Analyzing..." : "Upload & Preview"}
@@ -209,10 +236,10 @@ export default function SyncPage() {
 
         {preview && (
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle>Preview Summary — {preview.sync_run.status}</CardTitle>
-                <CardDescription>
+                <CardDescription className="font-mono">
                   Read: {preview.sync_run.total_read} | New: {preview.sync_run.created_count} | Updated:{" "}
                   {preview.sync_run.updated_count} | Conflicts: {preview.sync_run.conflict_count} | Errors:{" "}
                   {preview.sync_run.error_count} | Missing: {preview.sync_run.missing_from_source_count ?? 0}
@@ -232,7 +259,9 @@ export default function SyncPage() {
             <CardContent className="space-y-4">
               {(preview.conflicts ?? []).length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="text-sm font-semibold text-amber-300">Detected Conflicts</h4>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--jb-warning-text)]">
+                    Detected Conflicts
+                  </h4>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -247,14 +276,14 @@ export default function SyncPage() {
                       {preview.conflicts!.map((cf) => (
                         <TableRow key={cf.id}>
                           <TableCell className="font-mono text-xs">{cf.field_name}</TableCell>
-                          <TableCell>{cf.clubhub_value}</TableCell>
-                          <TableCell>{cf.source_value}</TableCell>
+                          <TableCell className="font-mono text-xs">{cf.clubhub_value}</TableCell>
+                          <TableCell className="font-mono text-xs">{cf.source_value}</TableCell>
                           <TableCell>
                             <Badge variant={cf.resolution_status === "OPEN" ? "warning" : "success"}>
                               {cf.resolution_status}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right space-x-2">
+                          <TableCell className="text-right space-x-1.5">
                             {cf.resolution_status === "OPEN" && (
                               <>
                                 <Button
@@ -303,7 +332,7 @@ export default function SyncPage() {
                 <TableBody>
                   {(preview.items ?? []).map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell>{item.row_number}</TableCell>
+                      <TableCell className="font-mono text-xs">{item.row_number}</TableCell>
                       <TableCell>
                         <Badge
                           variant={
@@ -317,7 +346,7 @@ export default function SyncPage() {
                           {item.classification}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-slate-300">
+                      <TableCell className="font-mono text-xs text-[var(--jb-text-secondary)]">
                         {item.error_message ?? JSON.stringify(item.raw_payload)}
                       </TableCell>
                     </TableRow>
@@ -350,11 +379,11 @@ export default function SyncPage() {
                     <TableCell>
                       <Badge variant={r.status === "COMPLETED" ? "success" : "secondary"}>{r.status}</Badge>
                     </TableCell>
-                    <TableCell>{r.total_read}</TableCell>
-                    <TableCell>{r.created_count}</TableCell>
-                    <TableCell>{r.updated_count}</TableCell>
-                    <TableCell>{r.conflict_count}</TableCell>
-                    <TableCell>{r.error_count}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.total_read}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.created_count}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.updated_count}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.conflict_count}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{r.error_count}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

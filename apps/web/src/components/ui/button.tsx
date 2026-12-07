@@ -3,20 +3,24 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jb-accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--jb-canvas)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-blue-600 text-white hover:bg-blue-500 shadow-sm",
-        destructive: "bg-red-600 text-white hover:bg-red-500 shadow-sm",
-        outline: "border border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800",
-        secondary: "bg-slate-800 text-slate-100 hover:bg-slate-700",
-        ghost: "text-slate-300 hover:bg-slate-800 hover:text-white",
+        default: "bg-[var(--jb-accent)] text-white hover:bg-[var(--jb-accent-hover)] shadow-xs",
+        destructive:
+          "bg-[var(--jb-danger-text)] text-white hover:opacity-90 shadow-xs",
+        outline:
+          "border border-[var(--jb-border)] bg-[var(--jb-surface)] text-[var(--jb-text)] hover:bg-[var(--jb-hover)]",
+        secondary:
+          "border border-[var(--jb-border-subtle)] bg-[var(--jb-surface-subtle)] text-[var(--jb-text)] hover:bg-[var(--jb-hover)]",
+        ghost:
+          "text-[var(--jb-text-secondary)] hover:bg-[var(--jb-hover)] hover:text-[var(--jb-text)]",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-6",
+        default: "h-9 px-3.5 py-2",
+        sm: "h-8 rounded-[5px] px-2.5 text-xs",
+        lg: "h-10 rounded-[6px] px-5",
       },
     },
     defaultVariants: {

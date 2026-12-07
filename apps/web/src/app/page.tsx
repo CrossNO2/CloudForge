@@ -14,8 +14,8 @@ export default function HomePage() {
   }, [ready, isAuthenticated, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
-      Redirecting...
+    <div className="flex min-h-screen items-center justify-center bg-[var(--jb-canvas)] font-mono text-xs text-[var(--jb-text-secondary)]">
+      Redirecting to ClubHub Workspace...
     </div>
   );
 }
